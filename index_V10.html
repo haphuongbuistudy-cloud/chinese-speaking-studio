@@ -1,0 +1,3189 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head><script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+const V10_CLIENT='169505815705-o29r8eegb2s0q1f4cp3paeol62kp0ajd.apps.googleusercontent.com';
+let v10Token='',v10Profile=null;let v10Resolve;const v10Ready=new Promise(r=>v10Resolve=r);
+const v10Endpoint=()=>localStorage.getItem('v10Endpoint')||'';
+async function v10Call(method,args){await v10Ready;return v10Fetch(method,args);}
+async function v10Fetch(method,args){const url=v10Endpoint();if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url))throw Error('Enter Apps Script /exec URL');const res=await fetch(url,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({token:v10Token,method,args})});const r=await res.json();if(!r.ok)throw Error(r.error);return r.data;}
+function v10Runner(ok,fail){return new Proxy({}, {get(_,k){if(k==='withSuccessHandler')return f=>v10Runner(f,fail);if(k==='withFailureHandler')return f=>v10Runner(ok,f);return (...args)=>v10Call(k,args).then(r=>ok&&ok(r)).catch(e=>fail?fail(e):console.error(e));}});}
+// Google Identity Services owns window.google; attach the compatibility shim without replacing it.
+window.google=window.google||{};window.google.script={run:v10Runner()};
+window.addEventListener('load',()=>{const $=id=>document.getElementById(id);$('v10url').value=v10Endpoint();$('v10url').onchange=()=>localStorage.setItem('v10Endpoint',$('v10url').value.trim());$('v10logout').onclick=()=>{v10Token='';location.reload();};if(!google.accounts?.id){$('v10msg').textContent='Google Sign-In did not load';return;}google.script={run:v10Runner()};google.accounts.id.initialize({client_id:V10_CLIENT,callback:async r=>{try{localStorage.setItem('v10Endpoint',$('v10url').value.trim());v10Token=r.credential;v10Profile=await v10Fetch('profile',[]);$('v10gate').remove();$('v10logout').hidden=false;$('v10logout').textContent='Logout · '+v10Profile.email;v10Resolve();}catch(e){v10Token='';$('v10msg').textContent=e.message+' — check deployment and network.';}}});google.accounts.id.renderButton($('v10signin'),{theme:'outline',size:'large'});});
+</script>
+
+  
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1">
+
+  <!-- PDF.JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- TESSERACT OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- PINYIN -->
+  <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3/dist/index.js"></script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f2;
+      color: #243b32;
+      margin: 0;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1350px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 24px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 3px 12px #00000008;
+    }
+
+    h1 {
+      color: #315c46;
+      margin-bottom: 5px;
+    }
+
+    h2 {
+      margin-top: 0;
+    }
+
+    .subtitle {
+      color: #718078;
+    }
+
+    label {
+      display: block;
+      margin-top: 16px;
+      font-weight: bold;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 12px;
+      margin-top: 8px;
+      border: 1px solid #ccd5cf;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    input[type="checkbox"] {
+      width: auto;
+    }
+
+    button {
+      padding: 12px 18px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #315c46;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .full {
+      width: 100%;
+    }
+
+    .secondary {
+      background: #e8eeea;
+      color: #315c46;
+    }
+
+    .warning {
+      background: #fff0d1;
+      color: #805b13;
+    }
+
+    progress {
+      width: 100%;
+      height: 18px;
+      margin-top: 16px;
+      accent-color: #315c46;
+    }
+
+    #status, #reviewStatus {
+      white-space: pre-wrap;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    #preview {
+      display: none;
+    }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fill, minmax(42px, 1fr));
+      gap: 8px;
+      margin: 18px 0;
+    }
+
+    .page-btn {
+      margin: 0;
+      padding: 12px 4px;
+      background: #edf0ee;
+      color: #34483e;
+    }
+
+    .page-btn.problem {
+      background: #fce4e4;
+      color: #b42318;
+    }
+
+    .page-btn.confirmed {
+      background: #dcefe3;
+      color: #21653d;
+    }
+
+    .page-btn.skipped {
+      background: #ddd;
+      color: #777;
+      text-decoration: line-through;
+    }
+
+    .page-btn.active {
+      outline: 3px solid #315c46;
+      outline-offset: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .toolbar button {
+      margin-top: 0;
+    }
+
+    .review-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .panel {
+      min-width: 0;
+    }
+
+    .canvas-box {
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 8px;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    #pdfCanvas {
+      touch-action: none;
+    }
+
+    #selectionBox {
+      position: absolute;
+      border: 2px solid #d97706;
+      background: #fbbf2422;
+      pointer-events: none;
+      display: none;
+    }
+
+    textarea {
+      min-height: 480px;
+      resize: vertical;
+      font-size: 16px;
+      line-height: 1.8;
+      font-family: Arial, sans-serif;
+    }
+
+    .legend {
+      font-size: 13px;
+      color: #718078;
+      line-height: 1.8;
+    }
+
+    .info {
+      background: #edf4ef;
+      padding: 12px;
+      border-radius: 8px;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    @media (max-width: 800px) {
+
+      body {
+        padding: 12px;
+      }
+
+      .card {
+        padding: 16px;
+      }
+
+      .review-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+  </style>
+
+<style>
+body{padding:0;background:#f4f7f5}.container{max-width:none;margin:0}.ws-shell{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:100vh}.ws-side{background:#173d30;color:#fff;padding:24px 14px;position:sticky;top:0;height:100vh;overflow:auto}.ws-brand{font-size:23px;font-weight:bold;margin:0 8px 5px}.ws-sub{font-size:12px;color:#b9d2c4;margin:0 8px 24px}.ws-group{font-size:11px;letter-spacing:1px;color:#b9d2c4;margin:22px 10px 6px}.ws-side button{display:block;width:100%;text-align:left;background:transparent;color:#e7f1eb;margin:3px 0;padding:11px 12px;font-size:14px}.ws-side button[aria-current=page]{background:#39765a;color:white;font-weight:bold}.ws-main{min-width:0;padding:24px 32px;max-width:1450px;width:100%;margin:auto;align-self:start}.ws-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.ws-top h1{margin:0;font-size:26px}.ws-mini{font-variant-numeric:tabular-nums;font-size:14px;background:#e1ece5;padding:8px 12px;border-radius:8px;cursor:pointer}.ws-page[hidden],.ws-part[hidden]{display:none!important}.ws-page>.card,.ws-page>.info{margin-bottom:16px}.ws-mobile{display:none}.ws-main input[type=radio]{width:auto;margin-right:8px}.ws-main button{max-width:100%}@media(max-width:760px){.ws-shell{display:block}.ws-side{position:relative;height:auto;padding:12px;display:none}.ws-side.ws-open{display:block}.ws-mobile{display:inline-block;margin:0}.ws-main{padding:14px}.ws-top h1{font-size:20px}.ws-top{flex-wrap:wrap}.card{padding:16px}}
+</style></head>
+
+<body><div id="v10gate" style="position:fixed;inset:0;z-index:99999;background:#f1f5f2;display:grid;place-items:center"><section style="background:white;padding:28px;border-radius:16px;width:min(92vw,500px)"><h1>我的中文课堂 · V10 Beta</h1><label>Apps Script API URL (/exec)</label><input id="v10url" style="width:100%" placeholder="https://script.google.com/macros/s/.../exec"><div id="v10signin"></div><p id="v10msg">Sign in with Google to continue.</p></section></div><button id="v10logout" hidden style="position:fixed;right:12px;bottom:12px;z-index:1000">Logout</button>
+
+<div class="container">
+
+  <h1>我的中文课堂</h1>
+
+  <p class="subtitle">
+    My Chinese Learning · V10 Beta Workspace
+  </p>
+
+  <nav class="card"><a href="#v7Panel">Reading & Grammar</a> | <a href="#v6Panel">Học từ vựng</a> | <a href="#aiPanel">AI Import</a> | <a href="#v6Upload">PDF OCR</a></nav>
+<div class="card" id="v61Panel"><h2>今日学习 · Học hôm nay</h2><p id="v61Stats">Đang tải...</p><p id="v61Week"></p><p id="v61Plan"></p><h3>学习计时器 · Timer</h3><select id="v61Mode"><option value="30">30 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="25">25 phút</option><option value="45">45 phút</option><option value="90">90 phút</option><option value="0">Bấm giờ tự do</option></select><div id="v61Clock" style="font-size:48px;text-align:center;padding:16px">30:00</div><button onclick="v61Start()">Bắt đầu / tiếp tục</button> <button onclick="v61Pause()">Tạm dừng</button> <button onclick="v61Finish()">Kết thúc & lưu</button> <button onclick="v61ResetTimer()">Đặt lại</button><button onclick="v61Class()">Ghi nhận lớp 90 phút</button><h3>Google Calendar</h3><p>Thêm lịch học cố định hằng tuần, nhắc trước 10 phút tự học và 30 phút lên lớp.</p><button onclick="v61Sync(this)">Tạo lịch học Google Calendar</button><p id="v61Message" role="status"></p></div><div class="card" id="v7Panel"><h2>课文与语法 · Reading & Grammar</h2><label>Bài học</label><select id="v7Lesson" onchange="v7Load()"></select><button onclick="v7Init()">Tải lại bài học</button><p id="v7Status" role="status"></p><label><input type="checkbox" id="v7Py" checked onchange="v7Render()"> Pinyin</label><label><input type="checkbox" id="v7Vi" checked onchange="v7Render()"> Bản dịch</label><label>Tốc độ đọc</label><select id="v7Speed"><option value="0.7">Chậm</option><option value="0.9" selected>Vừa</option><option value="1.1">Nhanh</option></select><button onclick="speechSynthesis.cancel()">Dừng đọc</button><h3>课文 · Bài đọc</h3><div id="v7Reading"></div><h3>语法 · Ngữ pháp</h3><label><input type="checkbox" id="v7Due" onchange="v7Render()"> Chỉ ngữ pháp đến hạn</label><div id="v7Grammar"></div><h3>学习计划 · Kế hoạch bài học</h3><label>Ngày học với giáo viên</label><input type="date" id="v7Date"><label>Trạng thái bài</label><select id="v7State"><option value="new">Chưa học</option><option value="learning">Đang học</option><option value="done">Đã học</option></select><button onclick="v7SavePlan(this)">Lưu kế hoạch bài</button><div id="v7Plan"></div></div><div class="card" id="v6Panel">
+<h2>生词学习 · Học từ vựng</h2>
+<label>Bài học</label><select id="v6Lesson"></select><button onclick="v6LoadLessons()">Tải lại danh sách bài</button>
+<label>Chế độ</label><select id="v6Mode" onchange="v6Reset()"><option value="flash">Flashcard</option><option value="meaning">Đoán nghĩa</option><option value="han">Gõ chữ Hán</option><option value="pinyin">Gõ Pinyin</option><option value="list">Danh sách</option></select>
+<label>Phạm vi</label><select id="v6Filter" onchange="v6Reset()"><option value="all">Tất cả</option><option value="new">Từ mới</option><option value="unknown">Chưa thuộc</option><option value="hard">Hơi nhớ</option><option value="known">Đã thuộc</option><option value="review">Cần ôn lại (7 ngày)</option><option value="smart">Smart Study</option></select>
+<label>Số từ mỗi phiên</label><select id="v61Limit" onchange="v6Reset()"><option>20</option><option>10</option><option>30</option><option>50</option><option value="all">Tất cả</option></select><input id="v6Search" placeholder="Tìm chữ Hán, Pinyin, nghĩa" oninput="v6Reset()">
+<p id="v6Stats"></p><p id="v6Status" role="status"></p>
+<div id="v6Study"><div id="v6Prompt" style="background:#edf4ef;padding:32px;text-align:center;font-size:32px;border-radius:12px;white-space:pre-wrap"></div>
+<button onclick="v6Speak()">🔊 Nghe tiếng Trung</button><button onclick="v6Reveal()">Hiện đáp án</button>
+<div id="v6Quiz" hidden><input id="v6Answer" placeholder="Nhập câu trả lời"><button onclick="v6Check()">Kiểm tra</button><p id="v6Feedback"></p></div>
+<div id="v6Detail" hidden style="white-space:pre-wrap;line-height:1.8"></div>
+<div id="v6Ratings" hidden><button onclick="v6RateUI('again')">Chưa thuộc · 10 phút</button> <button onclick="v6RateUI('hard')">Hơi nhớ · 1 ngày</button> <button onclick="v6RateUI('good')">Đã thuộc</button></div>
+<button class="secondary" onclick="v6Move(-1)">← Trước</button> <button class="secondary" onclick="v6Move(1)">Sau →</button> <button class="secondary" onclick="v6Shuffle()">Xáo trộn</button></div>
+<div id="v6List" hidden style="overflow:auto"></div>
+</div>
+
+<div class="card" id="aiPanel">
+<h2>AI Import · 智能导入</h2><p>Nhập JSON từ ChatGPT, không cần OCR hoặc API key.</p>
+<label>Chọn bài học đích</label><select id="aiTarget"><option value="">Tạo bài mới</option></select><button class="secondary" onclick="aiLoad()">Tải danh sách bài học</button>
+<label>File JSON</label><input type="file" id="aiFile" accept=".json,application/json">
+<label>Hoặc dán JSON</label><textarea id="aiRaw" style="min-height:180px"></textarea>
+<button id="aiCheck" onclick="aiCheckData()">Kiểm tra JSON</button> <button id="aiSave" disabled onclick="aiSaveData()">Import vào Sheets</button>
+<pre id="aiStatus" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><details><summary>Xem dữ liệu đầy đủ trước khi import</summary><pre id="aiDetails" style="white-space:pre-wrap;max-height:450px;overflow:auto"></pre></details>
+</div>
+
+<!-- UPLOAD -->
+<div id="v6Upload"></div>
+
+  <div class="card">
+
+    <h2>上传课件 · Upload bài học</h2>
+
+    <label>Tên bài học</label>
+
+    <input id="lessonName"
+      placeholder="HSK - Lesson 13">
+
+    <label>Trình độ</label>
+
+    <select id="hskLevel">
+
+      <option>HSK 1</option>
+      <option>HSK 2</option>
+      <option selected>HSK 3</option>
+      <option>HSK 4</option>
+      <option>HSK 5</option>
+      <option>HSK 6</option>
+
+    </select>
+
+    <label>Chủ đề</label>
+
+    <input id="topic"
+      placeholder="Daily life, Business Chinese...">
+
+    <label>Chọn PDF</label>
+
+    <input type="file"
+      id="pdfFile"
+      accept=".pdf,application/pdf">
+
+    <label>
+
+      <input type="checkbox" id="forceOCR">
+
+      OCR toàn bộ các trang
+
+    </label>
+
+    <button class="full"
+      id="processBtn"
+      onclick="processPDF()">
+
+      Đọc nội dung PDF
+
+    </button>
+
+    <progress id="progress"
+      value="0" max="100"></progress>
+
+    <p id="status">Sẵn sàng</p>
+
+  </div>
+
+  <!-- PAGE REVIEW -->
+
+  <div class="card" id="preview">
+
+    <h2>课件检查 · Kiểm tra bài học</h2>
+
+    <p id="summary"></p>
+
+    <div class="legend">
+
+      🟢 Đã xác nhận &nbsp;
+      🔴 Cần kiểm tra &nbsp;
+      ⚪ Chưa kiểm tra &nbsp;
+      Xám: Đã bỏ qua
+
+    </div>
+
+    <div id="pageGrid"
+      class="page-grid"></div>
+
+    <div class="toolbar">
+
+      <button class="secondary"
+        id="prevBtn"
+        onclick="changePage(-1)">
+
+        ← Trang trước
+
+      </button>
+
+      <strong id="pageTitle"></strong>
+
+      <button class="secondary"
+        id="nextBtn"
+        onclick="changePage(1)">
+
+        Trang sau →
+
+      </button>
+
+    </div>
+
+    <div class="info" id="pageInfo"></div>
+
+    <div class="review-grid">
+
+      <div class="panel">
+
+        <label>PDF gốc · 原文</label>
+
+        <div class="canvas-box" id="canvasBox">
+
+          <canvas id="pdfCanvas"></canvas>
+
+          <div id="selectionBox"></div>
+
+        </div>
+
+        <button class="secondary"
+          id="selectBtn"
+          onclick="enableSelection()">
+
+          Chọn vùng bảng thủ công
+
+        </button>
+
+        <button class="secondary"
+          id="clearRegionBtn"
+          onclick="clearSelection()">
+
+          Xóa vùng chọn
+
+        </button>
+
+      </div>
+
+      <div class="panel">
+
+        <label>
+          Nội dung nhận diện · 识别结果
+        </label>
+
+        <textarea id="pageText"
+          oninput="updateCurrentText()"></textarea>
+
+      </div>
+
+    </div>
+
+    <div class="toolbar"
+      style="margin-top:16px">
+
+      <button class="warning"
+        id="ocrBtn"
+        onclick="retryOCR(false)">
+
+        OCR lại trang
+
+      </button>
+
+      <button class="warning"
+        id="tableBtn"
+        onclick="retryOCR(true)">
+
+        Smart Table OCR V4
+
+      </button>
+
+      <button class="secondary"
+        id="textBtn"
+        onclick="restorePDFText()">
+
+        Dùng text gốc
+
+      </button>
+
+      <button class="secondary"
+        id="cleanBtn"
+        onclick="cleanCurrentPage()">
+
+        Làm sạch trang
+
+      </button>
+
+      <button id="confirmBtn"
+        onclick="confirmPage()">
+
+        ✓ Xác nhận trang
+
+      </button>
+
+      <button class="secondary"
+        id="skipBtn"
+        onclick="skipPage()">
+
+        Bỏ qua / Khôi phục
+
+      </button>
+
+    </div>
+
+    <progress id="ocrProgress"
+      value="0" max="100"></progress>
+
+    <p id="reviewStatus"></p>
+
+    <button class="full"
+      id="saveBtn"
+      onclick="saveLesson()">
+
+      Lưu bài học
+
+    </button>
+
+  </div>
+
+</div>
+
+<script>
+
+// ========================================
+// 1. INITIAL SETTINGS
+// ========================================
+
+const $ = id => document.getElementById(id);
+
+if (window.pdfjsLib) {
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+let currentFile = null;
+let pdfDocument = null;
+
+let totalPages = 0;
+let currentPage = 1;
+
+let pages = [];
+
+let busy = false;
+let saved = false;
+
+let selectedRegion = null;
+let selecting = false;
+let selectionStart = null;
+
+
+// ========================================
+// 2. NORMALIZE TEXT
+// ========================================
+
+function normalizeText(text) {
+
+  let s = String(text || '');
+
+  const charMap = {
+
+    '⻓': '长',
+    '⻅': '见',
+    '⻋': '车',
+    '⻔': '门',
+    '⻥': '鱼',
+    '⺠': '民',
+    '⼀': '一',
+    '⼈': '人',
+    '⼿': '手',
+    '⽤': '用',
+    '⾐': '衣',
+    '⾊': '色'
+  };
+
+  Object.entries(charMap).forEach(([a,b]) => {
+
+    s = s.split(a).join(b);
+
+  });
+
+  return s
+
+    .normalize('NFKC')
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '');
+
+}
+
+
+// ========================================
+// 3. PDF TEXT EXTRACTION
+// ========================================
+
+function extractLayoutText(items) {
+
+  const lines = [];
+
+  let line = '';
+  let previous = null;
+
+  for (const item of items) {
+
+    if (!item.str) {
+
+      if (item.hasEOL && line.trim()) {
+
+        lines.push(line.trim());
+
+        line = '';
+        previous = null;
+      }
+
+      continue;
+    }
+
+    const str = normalizeText(item.str);
+
+    const x = item.transform[4];
+    const y = item.transform[5];
+
+    const height = Math.max(
+
+      Math.abs(item.height || 0),
+      Math.abs(item.transform[3] || 0),
+      1
+    );
+
+    if (previous) {
+
+      const gap = x - previous.endX;
+
+      const newLine =
+
+        Math.abs(y - previous.y) >
+
+        Math.max(height, previous.height) * 0.45;
+
+      if (newLine || gap < -height) {
+
+        if (line.trim()) {
+
+          lines.push(line.trim());
+        }
+
+        line = '';
+
+      } else if (gap > height * 1.1) {
+
+        line += '   ';
+
+      } else if (
+
+        gap > height * 0.20 &&
+
+        !/\s$/.test(line) &&
+
+        !/^\s/.test(str)
+
+      ) {
+
+        line += ' ';
+      }
+    }
+
+    line += str;
+
+    previous = {
+
+      y: y,
+      endX: x + Number(item.width || 0),
+      height: height
+    };
+
+    if (item.hasEOL) {
+
+      if (line.trim()) {
+
+        lines.push(line.trim());
+      }
+
+      line = '';
+      previous = null;
+    }
+  }
+
+  if (line.trim()) {
+
+    lines.push(line.trim());
+  }
+
+  return lines.join('\n').trim();
+}
+
+
+// ========================================
+// 4. BASIC CLEANING
+// ========================================
+
+function basicClean(text) {
+
+  let s = normalizeText(text);
+
+  s = s.replace(
+
+    /Yellowchan[ \t]*[-–—]?[ \t]*庆[ \t]*玲/gi,
+
+    ''
+  );
+
+  s = s.replace(
+
+    /([\u3400-\u9FFF]) (?=[\u3400-\u9FFF])/g,
+
+    '$1'
+  );
+
+  s = s.replace(/[ \t]+$/gm, '');
+
+  s = s.replace(/\n{3,}/g, '\n\n');
+
+  return s.trim();
+}
+
+
+// ========================================
+// 5. QUALITY CHECK
+// ========================================
+
+function isProblemPage(text, confidence) {
+
+  const s = String(text || '');
+
+  const compact = s.replace(/\s/g, '');
+
+  const hanCount = (
+
+    s.match(/[\u3400-\u9FFF]/g) || []
+
+  ).length;
+
+  const strangeCount = (
+
+    s.match(/[�®©¬£ŸŒ~^]/g) || []
+
+  ).length;
+
+  return (
+
+    compact.length < 15 ||
+
+    hanCount < 10 ||
+
+    strangeCount >= 3 ||
+
+    s.includes('[CHECK]') ||
+
+    (
+
+      confidence !== null &&
+
+      confidence < 75
+    )
+  );
+}
+
+
+// ========================================
+// 6. RENDER PDF
+// ========================================
+
+async function renderPageCanvas(page, scale) {
+
+  const base = page.getViewport({
+
+    scale: 1
+
+  });
+
+  const safeScale = Math.min(
+
+    scale,
+
+    5000 / Math.max(base.width, base.height)
+  );
+
+  const viewport = page.getViewport({
+
+    scale: safeScale
+
+  });
+
+  const canvas = document.createElement('canvas');
+
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+
+  await page.render({
+
+    canvasContext: canvas.getContext('2d'),
+
+    viewport: viewport
+
+  }).promise;
+
+  return canvas;
+}
+
+
+// ========================================
+// 7. OCR WORKERS
+// ========================================
+
+async function createOCRWorker(
+
+  language = 'chi_sim+vie+eng'
+
+) {
+
+  return await Tesseract.createWorker(
+
+    language,
+
+    1,
+
+    {
+
+      logger: message => {
+
+        if (
+
+          message.status === 'recognizing text'
+
+        ) {
+
+          const percent = Math.round(
+
+            message.progress * 100
+
+          );
+
+          $('ocrProgress').value = percent;
+        }
+      }
+    }
+  );
+}
+
+async function safeTerminate(worker) {
+
+  if (!worker) return;
+
+  try {
+
+    await worker.terminate();
+
+  } catch (error) {
+
+    console.warn(error);
+  }
+}
+
+
+// ========================================
+// 8. NORMAL OCR
+// ========================================
+
+async function recognizePage(page, worker) {
+
+  const canvas = await renderPageCanvas(
+
+    page, 3.5
+
+  );
+
+  try {
+
+    await worker.setParameters({
+
+      tessedit_pageseg_mode: '3',
+
+      tessedit_char_whitelist: ''
+
+    });
+
+    const result = await worker.recognize(canvas);
+
+    return {
+
+      text: result.data.text || '',
+
+      confidence: result.data.confidence || 0
+
+    };
+
+  } finally {
+
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+
+// ========================================
+// 9. MANUAL TABLE SELECTION
+// ========================================
+
+function enableSelection() {
+
+  if (busy) return;
+
+  selecting = true;
+
+  selectedRegion = null;
+
+  $('selectionBox').style.display = 'none';
+
+  $('pdfCanvas').style.cursor = 'crosshair';
+
+  $('reviewStatus').textContent =
+
+    'Kéo chuột từ góc trên bên trái ' +
+
+    'đến góc dưới bên phải của bảng. ' +
+
+    'Chỉ chọn một bảng 6 cột mỗi lần.';
+}
+
+function clearSelection() {
+
+  selecting = false;
+
+  selectedRegion = null;
+
+  selectionStart = null;
+
+  $('selectionBox').style.display = 'none';
+
+  $('pdfCanvas').style.cursor = 'default';
+}
+
+function getPointerPosition(event) {
+
+  const rect = $('pdfCanvas')
+    .getBoundingClientRect();
+
+  return {
+
+    x: Math.max(
+
+      0,
+
+      Math.min(
+
+        rect.width,
+
+        event.clientX - rect.left
+      )
+    ),
+
+    y: Math.max(
+
+      0,
+
+      Math.min(
+
+        rect.height,
+
+        event.clientY - rect.top
+      )
+    ),
+
+    width: rect.width,
+
+    height: rect.height
+  };
+}
+
+$('pdfCanvas').addEventListener(
+
+  'pointerdown',
+
+  event => {
+
+    if (!selecting || busy) return;
+
+    selectionStart = getPointerPosition(event);
+
+    $('pdfCanvas').setPointerCapture(
+
+      event.pointerId
+    );
+
+    $('selectionBox').style.display = 'block';
+
+    $('selectionBox').style.left =
+
+      selectionStart.x + 'px';
+
+    $('selectionBox').style.top =
+
+      selectionStart.y + 'px';
+
+    $('selectionBox').style.width = '0px';
+
+    $('selectionBox').style.height = '0px';
+  }
+);
+
+$('pdfCanvas').addEventListener(
+
+  'pointermove',
+
+  event => {
+
+    if (!selecting || !selectionStart) return;
+
+    const p = getPointerPosition(event);
+
+    const left = Math.min(
+
+      selectionStart.x, p.x
+    );
+
+    const top = Math.min(
+
+      selectionStart.y, p.y
+    );
+
+    $('selectionBox').style.left = left + 'px';
+
+    $('selectionBox').style.top = top + 'px';
+
+    $('selectionBox').style.width =
+
+      Math.abs(p.x - selectionStart.x) + 'px';
+
+    $('selectionBox').style.height =
+
+      Math.abs(p.y - selectionStart.y) + 'px';
+  }
+);
+
+$('pdfCanvas').addEventListener(
+
+  'pointerup',
+
+  event => {
+
+    if (!selecting || !selectionStart) return;
+
+    const p = getPointerPosition(event);
+
+    const left = Math.min(
+
+      selectionStart.x, p.x
+    );
+
+    const top = Math.min(
+
+      selectionStart.y, p.y
+    );
+
+    const width = Math.abs(
+
+      p.x - selectionStart.x
+    );
+
+    const height = Math.abs(
+
+      p.y - selectionStart.y
+    );
+
+    if (width < 20 || height < 20) {
+
+      clearSelection();
+
+      return;
+    }
+
+    selectedRegion = {
+
+      x1: left / p.width,
+
+      x2: (left + width) / p.width,
+
+      y1: top / p.height,
+
+      y2: (top + height) / p.height
+
+    };
+
+    selecting = false;
+
+    selectionStart = null;
+
+    $('pdfCanvas').style.cursor = 'default';
+
+    $('reviewStatus').textContent =
+
+      'Đã chọn vùng bảng. ' +
+
+      'Nhấn Smart Table OCR V4 để nhận diện.';
+  }
+);
+
+$('pdfCanvas').addEventListener(
+
+  'pointercancel',
+
+  clearSelection
+);
+
+
+// ========================================
+// 10. CANVAS TABLE DETECTION
+// ========================================
+
+function mergePositions(values, tolerance) {
+
+  if (!values.length) return [];
+
+  const groups = [[values[0]]];
+
+  for (let i = 1; i < values.length; i++) {
+
+    const last = groups[groups.length - 1];
+
+    if (
+
+      values[i] - last[last.length - 1]
+
+      <= tolerance
+
+    ) {
+
+      last.push(values[i]);
+
+    } else {
+
+      groups.push([values[i]]);
+    }
+  }
+
+  return groups.map(group =>
+
+    Math.round(
+
+      group.reduce((a,b) => a+b, 0) /
+
+      group.length
+    )
+  );
+}
+
+function detectTableRows(canvas, region) {
+
+  const width = canvas.width;
+  const height = canvas.height;
+
+  const x1 = Math.max(
+
+    0,
+
+    Math.floor(region.x1 * width)
+  );
+
+  const x2 = Math.min(
+
+    width,
+
+    Math.ceil(region.x2 * width)
+  );
+
+  const y1 = Math.max(
+
+    0,
+
+    Math.floor(region.y1 * height)
+  );
+
+  const y2 = Math.min(
+
+    height,
+
+    Math.ceil(region.y2 * height)
+  );
+
+  const rw = x2 - x1;
+  const rh = y2 - y1;
+
+  if (rw < 30 || rh < 30) return [];
+
+  const ctx = canvas.getContext('2d');
+
+  const pixels = ctx.getImageData(
+
+    x1, y1, rw, rh
+
+  ).data;
+
+  function isDark(x,y) {
+
+    const i = (y * rw + x) * 4;
+
+    const r = pixels[i];
+    const g = pixels[i+1];
+    const b = pixels[i+2];
+
+    // Ignore red characters.
+
+    if (r > g + 30 && r > b + 30) {
+
+      return false;
+    }
+
+    const gray =
+
+      r * 0.299 +
+
+      g * 0.587 +
+
+      b * 0.114;
+
+    return gray < 195;
+  }
+
+  const horizontal = [];
+
+  // Find horizontal grid lines.
+
+  for (let y = 0; y < rh; y++) {
+
+    let dark = 0;
+    let samples = 0;
+
+    for (let x = 0; x < rw; x += 2) {
+
+      if (isDark(x,y)) dark++;
+
+      samples++;
+    }
+
+    if (dark / samples > 0.58) {
+
+      horizontal.push(y);
+    }
+  }
+
+  const tolerance = Math.max(
+
+    3,
+
+    Math.round(width * 0.0015)
+  );
+
+  const ys = mergePositions(
+
+    horizontal,
+
+    tolerance
+  );
+
+  if (ys.length < 3) {
+
+    return [];
+  }
+
+  // Detect vertical lines for each row.
+  // This supports tables whose column
+  // widths change between rows.
+
+  const rows = [];
+
+  for (let r = 0; r < ys.length - 1; r++) {
+
+    const top = ys[r];
+
+    const bottom = ys[r+1];
+
+    const rowHeight = bottom - top;
+
+    if (
+
+      rowHeight < height * 0.018 ||
+
+      rowHeight > height * 0.18
+
+    ) continue;
+
+    const vertical = [];
+
+    const marginY = Math.max(
+
+      2,
+
+      Math.round(rowHeight * 0.12)
+    );
+
+    for (let x = 0; x < rw; x++) {
+
+      let dark = 0;
+      let samples = 0;
+
+      for (
+
+        let y = top + marginY;
+
+        y < bottom - marginY;
+
+        y++
+
+      ) {
+
+        if (isDark(x,y)) dark++;
+
+        samples++;
+      }
+
+      if (
+
+        samples &&
+
+        dark / samples > 0.82
+
+      ) {
+
+        vertical.push(x);
+      }
+    }
+
+    const candidates = mergePositions(
+
+      vertical,
+
+      tolerance
+    );
+
+    // Reject very closely spaced
+    // duplicate boundaries.
+
+    const xs = [];
+
+    for (const x of candidates) {
+
+      if (
+
+        !xs.length ||
+
+        x - xs[xs.length - 1] >
+
+        rw * 0.025
+
+      ) {
+
+        xs.push(x);
+      }
+    }
+
+    // A six-column table has
+    // seven vertical boundaries.
+
+    if (xs.length !== 7) {
+
+      continue;
+    }
+
+    const cells = [];
+
+    for (let c = 0; c < 6; c++) {
+
+      cells.push({
+
+        x: x1 + xs[c],
+
+        y: y1 + top,
+
+        width: xs[c+1] - xs[c],
+
+        height: rowHeight
+
+      });
+    }
+
+    rows.push(cells);
+  }
+
+  return rows;
+}
+
+function detectAllTableRows(canvas) {
+
+  if (selectedRegion) {
+
+    return detectTableRows(
+
+      canvas,
+
+      selectedRegion
+    );
+  }
+
+  // Default search areas:
+  // left table and right table.
+
+  const regions = [
+
+    {
+
+      x1: 0.015,
+
+      x2: 0.498,
+
+      y1: 0.18,
+
+      y2: 0.96
+    },
+
+    {
+
+      x1: 0.498,
+
+      x2: 0.99,
+
+      y1: 0.18,
+
+      y2: 0.96
+    }
+  ];
+
+  const rows = [];
+
+  for (const region of regions) {
+
+    rows.push(
+
+      ...detectTableRows(canvas, region)
+
+    );
+  }
+
+  return rows;
+}
+
+
+// ========================================
+// 11. PREPROCESS CELL IMAGE
+// ========================================
+
+function prepareCell(source, rect, redOnly) {
+
+  const canvas = document.createElement('canvas');
+
+  const marginX = Math.max(
+
+    2,
+
+    Math.round(rect.width * 0.025)
+  );
+
+  const marginY = Math.max(
+
+    2,
+
+    Math.round(rect.height * 0.045)
+  );
+
+  const x = rect.x + marginX;
+  const y = rect.y + marginY;
+
+  const w = Math.max(
+
+    1,
+
+    rect.width - marginX * 2
+  );
+
+  const h = Math.max(
+
+    1,
+
+    rect.height - marginY * 2
+  );
+
+  const scale = Math.min(
+
+    3,
+
+    Math.max(1, 160 / h)
+  );
+
+  const padding = 20;
+
+  canvas.width = Math.ceil(
+
+    w * scale + padding * 2
+  );
+
+  canvas.height = Math.ceil(
+
+    h * scale + padding * 2
+  );
+
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#FFFFFF';
+
+  ctx.fillRect(
+
+    0, 0,
+
+    canvas.width,
+
+    canvas.height
+  );
+
+  ctx.drawImage(
+
+    source,
+
+    x, y, w, h,
+
+    padding,
+
+    padding,
+
+    w * scale,
+
+    h * scale
+  );
+
+  const image = ctx.getImageData(
+
+    0, 0,
+
+    canvas.width,
+
+    canvas.height
+  );
+
+  const pixels = image.data;
+
+  let inkCount = 0;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+
+    const r = pixels[i];
+
+    const g = pixels[i+1];
+
+    const b = pixels[i+2];
+
+    let ink;
+
+    if (redOnly) {
+
+      ink =
+
+        r > g + 25 &&
+
+        r > b + 25;
+
+    } else {
+
+      const gray =
+
+        r * 0.299 +
+
+        g * 0.587 +
+
+        b * 0.114;
+
+      ink = gray < 180;
+    }
+
+    if (ink) inkCount++;
+
+    const value = ink ? 0 : 255;
+
+    pixels[i] = value;
+
+    pixels[i+1] = value;
+
+    pixels[i+2] = value;
+
+    pixels[i+3] = 255;
+  }
+
+  ctx.putImageData(image,0,0);
+
+  return {
+
+    canvas: canvas,
+
+    inkCount: inkCount
+
+  };
+}
+
+
+// ========================================
+// 12. GENERATE PINYIN
+// ========================================
+
+function generatePinyin(chinese) {
+
+  if (
+
+    window.pinyinPro &&
+
+    typeof window.pinyinPro.pinyin === 'function'
+
+  ) {
+
+    return window.pinyinPro.pinyin(
+
+      chinese,
+
+      {
+
+        toneType: 'symbol',
+
+        type: 'string'
+
+      }
+    );
+  }
+
+  return '';
+}
+
+
+// ========================================
+// 13. RECOGNIZE ONE CELL
+// ========================================
+
+async function recognizeCell(
+
+  source,
+
+  rect,
+
+  worker,
+
+  redOnly = false,
+
+  mode = '7',
+
+  whitelist = ''
+
+) {
+
+  const prepared = prepareCell(
+
+    source,
+
+    rect,
+
+    redOnly
+  );
+
+  const canvas = prepared.canvas;
+
+  try {
+
+    if (prepared.inkCount < 8) {
+
+      return {
+
+        text: '',
+
+        confidence: 100
+
+      };
+    }
+
+    await worker.setParameters({
+
+      tessedit_pageseg_mode: mode,
+
+      tessedit_char_whitelist: whitelist
+
+    });
+
+    const result = await worker.recognize(
+
+      canvas
+    );
+
+    return {
+
+      text: normalizeText(
+
+        result.data.text || ''
+
+      ).replace(/\s+/g,' ').trim(),
+
+      confidence: result.data.confidence || 0
+
+    };
+
+  } finally {
+
+    canvas.width = 0;
+
+    canvas.height = 0;
+  }
+}
+
+
+// ========================================
+// 14. SMART TABLE OCR V4
+// ========================================
+
+async function recognizeTable(page) {
+
+  $('reviewStatus').textContent =
+
+    'Đang phân tích đường kẻ bảng...';
+
+  const source = await renderPageCanvas(
+
+    page, 6
+
+  );
+
+  let chineseWorker = null;
+
+  let vietnameseWorker = null;
+
+  try {
+
+    const rows = detectAllTableRows(source);
+
+    if (!rows.length) {
+
+      throw new Error(
+
+        'Không phát hiện được hàng đủ 6 cột. ' +
+
+        'Hãy chọn vùng bảng thủ công, ' +
+
+        'bao gồm toàn bộ đường viền bảng.'
+      );
+    }
+
+    $('reviewStatus').textContent =
+
+      'Phát hiện ' + rows.length +
+
+      ' hàng ứng viên. Đang tải OCR...';
+
+    chineseWorker = await createOCRWorker(
+
+      'chi_sim'
+    );
+
+    vietnameseWorker = await createOCRWorker(
+
+      'vie+eng'
+    );
+
+    const output = [];
+
+    const scores = [];
+
+    for (let i = 0; i < rows.length; i++) {
+
+      const row = rows[i];
+
+      $('reviewStatus').textContent =
+
+        'Đang nhận diện hàng ' +
+
+        (i+1) + '/' + rows.length;
+
+      // Column 1: Number
+
+      const numberResult = await recognizeCell(
+
+        source,
+
+        row[0],
+
+        vietnameseWorker,
+
+        false,
+
+        '7',
+
+        '0123456789'
+      );
+
+      const number = Number(
+
+        numberResult.text.replace(/\D/g,'')
+
+      );
+
+      // Column 2: Chinese
+
+      let chineseResult = await recognizeCell(
+
+        source,
+
+        row[1],
+
+        chineseWorker,
+
+        true,
+
+        '7'
+      );
+
+      let chinese = chineseResult.text
+
+        .replace(/\s+/g,'');
+
+      // Fallback for black Chinese text.
+
+      if (!/[\u3400-\u9FFF]/.test(chinese)) {
+
+        chineseResult = await recognizeCell(
+
+          source,
+
+          row[1],
+
+          chineseWorker,
+
+          false,
+
+          '7'
+        );
+
+        chinese = chineseResult.text
+
+          .replace(/\s+/g,'');
+      }
+
+      // Skip likely header rows.
+
+      if (
+
+        !number &&
+
+        /Tiếng|中文|汉字/i.test(chinese)
+
+      ) continue;
+
+      // Column 3: Pinyin
+
+      let pinyin = generatePinyin(chinese);
+
+      // Fallback if Pinyin-pro is unavailable.
+
+      if (!pinyin) {
+
+        const pinyinResult = await recognizeCell(
+
+          source,
+
+          row[2],
+
+          vietnameseWorker,
+
+          false,
+
+          '6'
+        );
+
+        pinyin = pinyinResult.text;
+      }
+
+      // Column 4: Part of speech
+
+      const posResult = await recognizeCell(
+
+        source,
+
+        row[3],
+
+        chineseWorker,
+
+        false,
+
+        '7'
+      );
+
+      // Column 5: Sino-Vietnamese
+
+      const hanVietResult = await recognizeCell(
+
+        source,
+
+        row[4],
+
+        vietnameseWorker,
+
+        false,
+
+        '6'
+      );
+
+      // Column 6: Vietnamese meaning
+
+      const meaningResult = await recognizeCell(
+
+        source,
+
+        row[5],
+
+        vietnameseWorker,
+
+        false,
+
+        '6'
+      );
+
+      const confidence = (
+
+        chineseResult.confidence +
+
+        posResult.confidence +
+
+        hanVietResult.confidence +
+
+        meaningResult.confidence
+
+      ) / 4;
+
+      const review =
+
+        !number ||
+
+        !/[\u3400-\u9FFF]/.test(chinese) ||
+
+        !meaningResult.text ||
+
+        chineseResult.confidence < 75 ||
+
+        meaningResult.confidence < 75 ||
+
+        confidence < 75;
+
+      // Keep uncertain rows for manual review.
+
+      if (
+
+        !number &&
+
+        !chinese &&
+
+        !meaningResult.text
+
+      ) continue;
+
+      scores.push(confidence);
+
+      output.push({
+
+        number: number || '?',
+
+        chinese: chinese,
+
+        pinyin: pinyin,
+
+        pos: posResult.text,
+
+        hanViet: hanVietResult.text,
+
+        meaning: meaningResult.text,
+
+        review: review
+
+      });
+    }
+
+    if (!output.length) {
+
+      throw new Error(
+
+        'Không nhận diện được dữ liệu bảng.'
+      );
+    }
+
+    const lines = [
+
+      'STT | Tiếng Trung | Pinyin | ' +
+
+      'Từ loại | Hán Việt | Nghĩa tiếng Việt',
+
+      ...output.map(item => [
+
+        item.number,
+
+        item.chinese,
+
+        item.pinyin,
+
+        item.pos,
+
+        item.hanViet,
+
+        item.meaning +
+
+          (item.review ? ' [CHECK]' : '')
+
+      ].join(' | '))
+    ];
+
+    const numbers = output
+
+      .map(item => item.number)
+
+      .filter(n => typeof n === 'number');
+
+    const missing = [];
+
+    if (numbers.length) {
+
+      const min = Math.min(...numbers);
+
+      const max = Math.max(...numbers);
+
+      if (max - min <= 200) {
+
+        for (let n = min; n <= max; n++) {
+
+          if (!numbers.includes(n)) {
+
+            missing.push(n);
+          }
+        }
+      }
+    }
+
+    const duplicateNumbers = numbers.filter(
+
+      (n,i) => numbers.indexOf(n) !== i
+    );
+
+    if (missing.length) {
+
+      lines.push(
+
+        '[CHECK] Thiếu STT: ' +
+
+        missing.join(', ')
+      );
+    }
+
+    if (duplicateNumbers.length) {
+
+      lines.push(
+
+        '[CHECK] Trùng STT: ' +
+
+        [...new Set(duplicateNumbers)].join(', ')
+      );
+    }
+
+    return {
+
+      text: lines.join('\n'),
+
+      confidence:
+
+        scores.reduce((a,b) => a+b,0) /
+
+        Math.max(scores.length,1),
+
+      rowCount: output.length
+
+    };
+
+  } finally {
+
+    await safeTerminate(chineseWorker);
+
+    await safeTerminate(vietnameseWorker);
+
+    source.width = 0;
+
+    source.height = 0;
+  }
+}
+
+
+// ========================================
+// 15. BUSY STATE
+// ========================================
+
+function setBusy(value) {
+
+  busy = value;
+
+  const ids = [
+
+    'processBtn',
+
+    'pdfFile',
+
+    'forceOCR',
+
+    'lessonName',
+
+    'hskLevel',
+
+    'topic',
+
+    'prevBtn',
+
+    'nextBtn',
+
+    'ocrBtn',
+
+    'tableBtn',
+
+    'textBtn',
+
+    'cleanBtn',
+
+    'confirmBtn',
+
+    'skipBtn',
+
+    'saveBtn',
+
+    'pageText',
+
+    'selectBtn',
+
+    'clearRegionBtn'
+  ];
+
+  ids.forEach(id => {
+
+    $(id).disabled = value;
+  });
+
+  document.querySelectorAll('.page-btn')
+
+    .forEach(button => {
+
+      button.disabled = value;
+    });
+
+  if (!value) {
+
+    $('prevBtn').disabled = currentPage <= 1;
+
+    $('nextBtn').disabled =
+
+      currentPage >= totalPages;
+
+    $('saveBtn').disabled = saved;
+  }
+}
+
+
+// ========================================
+// 16. PROCESS PDF
+// ========================================
+
+async function processPDF() {
+
+  if (busy) return;
+
+  const file = $('pdfFile').files[0];
+
+  if (!file) {
+
+    $('status').textContent =
+
+      'Hãy chọn PDF.';
+
+    return;
+  }
+
+  if (!window.pdfjsLib || !window.Tesseract) {
+
+    $('status').textContent =
+
+      'Không tải được PDF.js hoặc Tesseract. ' +
+
+      'Hãy refresh trang.';
+
+    return;
+  }
+
+  if (pages.length && !saved) {
+
+    if (!window.confirm(
+
+      'Đọc lại PDF sẽ mất chỉnh sửa chưa lưu. Tiếp tục?'
+
+    )) return;
+  }
+
+  setBusy(true);
+
+  clearSelection();
+
+  saved = false;
+
+  pages = [];
+
+  currentPage = 1;
+
+  currentFile = null;
+
+  $('preview').style.display = 'none';
+
+  $('progress').value = 0;
+
+  let worker = null;
+
+  try {
+
+    if (pdfDocument) {
+
+      await pdfDocument.destroy();
+
+      pdfDocument = null;
+    }
+
+    $('status').textContent = 'Đang mở PDF...';
+
+    const buffer = await file.arrayBuffer();
+
+    pdfDocument = await pdfjsLib.getDocument({
+
+      data: buffer,
+
+      isEvalSupported: false
+
+    }).promise;
+
+    totalPages = pdfDocument.numPages;
+
+    for (let i = 1; i <= totalPages; i++) {
+
+      $('status').textContent =
+
+        'Đang đọc trang ' +
+
+        i + '/' + totalPages;
+
+      const page = await pdfDocument.getPage(i);
+
+      const content = await page.getTextContent();
+
+      const rawText = extractLayoutText(
+
+        content.items
+      );
+
+      let text = rawText;
+
+      let method = 'PDF Text';
+
+      let confidence = null;
+
+      let errorMessage = '';
+
+      const chineseCount = (
+
+        rawText.match(/[\u3400-\u9FFF]/g) || []
+
+      ).length;
+
+      const needsOCR =
+
+        chineseCount < 20 ||
+
+        $('forceOCR').checked;
+
+      if (needsOCR) {
+
+        $('status').textContent =
+
+          'Đang OCR trang ' +
+
+          i + '/' + totalPages;
+
+        try {
+
+          if (!worker) {
+
+            worker = await createOCRWorker();
+          }
+
+          const result = await recognizePage(
+
+            page, worker
+          );
+
+          if (result.text.trim()) {
+
+            text = result.text;
+
+            confidence = result.confidence;
+
+            method = 'OCR';
+
+          } else {
+
+            errorMessage =
+
+              'OCR không tìm thấy chữ.';
+          }
+
+        } catch (error) {
+
+          errorMessage =
+
+            'OCR lỗi: ' + error.message;
+
+          await safeTerminate(worker);
+
+          worker = null;
+        }
+      }
+
+      text = basicClean(text);
+
+      pages.push({
+
+        number: i,
+
+        rawText: rawText,
+
+        text: text,
+
+        method: method,
+
+        confidence: confidence,
+
+        problem:
+
+          Boolean(errorMessage) ||
+
+          isProblemPage(text,confidence),
+
+        confirmed: false,
+
+        skipped: false,
+
+        error: errorMessage
+
+      });
+
+      page.cleanup();
+
+      $('progress').value = Math.round(
+
+        i / totalPages * 100
+      );
+    }
+
+    currentFile = file;
+
+    $('preview').style.display = 'block';
+
+    $('status').textContent =
+
+      'Đã đọc ' + totalPages +
+
+      ' trang. Hãy kiểm tra bên dưới.';
+
+    await showPage(1);
+
+  } catch (error) {
+
+    $('status').textContent =
+
+      'Lỗi: ' + error.message;
+
+  } finally {
+
+    await safeTerminate(worker);
+
+    setBusy(false);
+  }
+}
+
+
+// ========================================
+// 17. PAGE GRID
+// ========================================
+
+function updatePageGrid() {
+
+  const grid = $('pageGrid');
+
+  grid.innerHTML = '';
+
+  pages.forEach(page => {
+
+    const button = document.createElement(
+
+      'button'
+    );
+
+    button.textContent = page.number;
+
+    button.className = 'page-btn';
+
+    if (page.problem) {
+
+      button.classList.add('problem');
+    }
+
+    if (page.confirmed) {
+
+      button.classList.add('confirmed');
+    }
+
+    if (page.skipped) {
+
+      button.classList.add('skipped');
+    }
+
+    if (page.number === currentPage) {
+
+      button.classList.add('active');
+    }
+
+    button.disabled = busy;
+
+    button.onclick = () => navigatePage(
+
+      page.number
+    );
+
+    grid.appendChild(button);
+  });
+
+  const confirmed = pages.filter(
+
+    p => p.confirmed && !p.skipped
+
+  ).length;
+
+  const skipped = pages.filter(
+
+    p => p.skipped
+
+  ).length;
+
+  const problems = pages.filter(
+
+    p => p.problem &&
+
+    !p.confirmed &&
+
+    !p.skipped
+
+  ).length;
+
+  $('summary').textContent =
+
+    totalPages + ' trang | ' +
+
+    confirmed + ' đã xác nhận | ' +
+
+    skipped + ' bỏ qua | ' +
+
+    problems + ' cần kiểm tra';
+}
+
+
+// ========================================
+// 18. SHOW PAGE
+// ========================================
+
+async function showPage(number) {
+
+  if (number < 1 || number > totalPages) {
+
+    return;
+  }
+
+  clearSelection();
+
+  const item = pages[number - 1];
+
+  const page = await pdfDocument.getPage(number);
+
+  const source = await renderPageCanvas(
+
+    page, 1.5
+  );
+
+  currentPage = number;
+
+  $('pageTitle').textContent =
+
+    'Trang ' + number + '/' + totalPages;
+
+  $('pageText').value = item.text;
+
+  const canvas = $('pdfCanvas');
+
+  canvas.width = source.width;
+
+  canvas.height = source.height;
+
+  canvas.getContext('2d').drawImage(
+
+    source, 0, 0
+  );
+
+  source.width = 0;
+
+  source.height = 0;
+
+  $('reviewStatus').textContent = '';
+
+  $('ocrProgress').value = 0;
+
+  updatePageInfo();
+
+  updatePageGrid();
+}
+
+async function navigatePage(number) {
+
+  if (busy) return;
+
+  setBusy(true);
+
+  try {
+
+    await showPage(number);
+
+  } catch (error) {
+
+    $('reviewStatus').textContent =
+
+      error.message;
+
+  } finally {
+
+    setBusy(false);
+  }
+}
+
+function changePage(direction) {
+
+  navigatePage(currentPage + direction);
+}
+
+function updatePageInfo() {
+
+  const item = pages[currentPage - 1];
+
+  if (!item) return;
+
+  let info = 'Phương thức: ' + item.method;
+
+  if (item.confidence !== null) {
+
+    info += ' | OCR confidence: ' +
+
+      Math.round(item.confidence) + '%';
+  }
+
+  if (item.skipped) {
+
+    info += ' | Đã bỏ qua';
+
+  } else if (item.confirmed) {
+
+    info += ' | Đã xác nhận';
+
+  } else if (item.problem) {
+
+    info += ' | Cần kiểm tra';
+  }
+
+  if (item.error) {
+
+    info += ' | ' + item.error;
+  }
+
+  $('pageInfo').textContent = info;
+}
+
+
+// ========================================
+// 19. EDIT PAGE
+// ========================================
+
+function updateCurrentText() {
+
+  const item = pages[currentPage - 1];
+
+  if (!item) return;
+
+  item.text = $('pageText').value;
+
+  item.confirmed = false;
+
+  item.problem = isProblemPage(
+
+    item.text,
+
+    item.confidence
+  );
+
+  saved = false;
+
+  updatePageInfo();
+
+  updatePageGrid();
+}
+
+
+// ========================================
+// 20. RETRY OCR
+// ========================================
+
+async function retryOCR(tableMode) {
+
+  if (busy) return;
+
+  const manualMode =
+
+    tableMode && Boolean(selectedRegion);
+
+  if (!window.confirm(
+
+    manualMode
+
+      ? 'OCR vùng bảng đã chọn?'
+
+      : 'OCR lại sẽ thay thế nội dung trang. Tiếp tục?'
+
+  )) return;
+
+  setBusy(true);
+
+  let worker = null;
+
+  try {
+
+    $('ocrProgress').value = 0;
+
+    $('reviewStatus').textContent =
+
+      'Đang khởi tạo OCR...';
+
+    const page = await pdfDocument.getPage(
+
+      currentPage
+    );
+
+    let result;
+
+    if (tableMode) {
+
+      result = await recognizeTable(page);
+
+    } else {
+
+      worker = await createOCRWorker();
+
+      result = await recognizePage(
+
+        page, worker
+      );
+    }
+
+    if (!result.text.trim()) {
+
+      throw new Error(
+
+        'Không nhận diện được chữ.'
+      );
+    }
+
+    const item = pages[currentPage - 1];
+
+    const newText = tableMode
+
+      ? result.text
+
+      : basicClean(result.text);
+
+    if (manualMode) {
+
+      const append = window.confirm(
+
+        'Đã OCR vùng bảng. ' +
+
+        'OK: Nối vào nội dung hiện tại. ' +
+
+        'Cancel: Thay thế nội dung hiện tại.'
+
+      );
+
+      item.text = append
+
+        ? item.text + '\n\n' + newText
+
+        : newText;
+
+    } else {
+
+      item.text = newText;
+    }
+
+    item.method = tableMode
+
+      ? 'Smart Table OCR V4'
+
+      : 'OCR Retry';
+
+    item.confidence = result.confidence;
+
+    item.confirmed = false;
+
+    item.skipped = false;
+
+    item.error = '';
+
+    item.problem = isProblemPage(
+
+      item.text,
+
+      item.confidence
+    );
+
+    saved = false;
+
+    $('pageText').value = item.text;
+
+    $('ocrProgress').value = 100;
+
+    $('reviewStatus').textContent =
+
+      tableMode
+
+        ? 'Đã OCR ' + result.rowCount +
+
+          ' hàng ứng viên. ' +
+
+          'Kiểm tra STT và các ô [CHECK].'
+
+        : 'Đã OCR lại trang ' + currentPage;
+
+    clearSelection();
+
+    updatePageInfo();
+
+    updatePageGrid();
+
+  } catch (error) {
+
+    $('reviewStatus').textContent =
+
+      'Lỗi OCR: ' + error.message;
+
+  } finally {
+
+    await safeTerminate(worker);
+
+    setBusy(false);
+  }
+}
+
+
+// ========================================
+// 21. RESTORE PDF TEXT
+// ========================================
+
+function restorePDFText() {
+
+  if (busy) return;
+
+  const item = pages[currentPage - 1];
+
+  if (!item.rawText.trim()) {
+
+    $('reviewStatus').textContent =
+
+      'Trang không có lớp văn bản PDF.';
+
+    return;
+  }
+
+  if (!window.confirm(
+
+    'Thay nội dung hiện tại bằng text gốc?'
+
+  )) return;
+
+  item.text = basicClean(item.rawText);
+
+  item.method = 'PDF Text';
+
+  item.confidence = null;
+
+  item.confirmed = false;
+
+  item.skipped = false;
+
+  item.error = '';
+
+  $('pageText').value = item.text;
+
+  updateCurrentText();
+
+  $('reviewStatus').textContent =
+
+    'Đã khôi phục text gốc.';
+}
+
+
+// ========================================
+// 22. CLEAN WITH CODE.GS
+// ========================================
+
+function cleanCurrentPage() {
+
+  if (busy) return;
+
+  setBusy(true);
+
+  $('reviewStatus').textContent =
+
+    'Đang làm sạch văn bản...';
+
+  v10Runner()
+
+    .withSuccessHandler(result => {
+
+      const item = pages[currentPage - 1];
+
+      item.text = String(result || '');
+
+      $('pageText').value = item.text;
+
+      updateCurrentText();
+
+      $('reviewStatus').textContent =
+
+        'Đã làm sạch trang ' + currentPage;
+
+      setBusy(false);
+    })
+
+    .withFailureHandler(error => {
+
+      $('reviewStatus').textContent =
+
+        'Lỗi: ' + error.message;
+
+      setBusy(false);
+    })
+
+    .cleanChineseText(
+
+      $('pageText').value
+    );
+}
+
+
+// ========================================
+// 23. CONFIRM PAGE
+// ========================================
+
+function confirmPage() {
+
+  if (busy) return;
+
+  const item = pages[currentPage - 1];
+
+  if (!item.text.trim()) {
+
+    $('reviewStatus').textContent =
+
+      'Trang chưa có nội dung.';
+
+    return;
+  }
+
+  item.text = $('pageText').value;
+
+  item.confirmed = true;
+
+  item.skipped = false;
+
+  saved = false;
+
+  updatePageInfo();
+
+  updatePageGrid();
+
+  $('reviewStatus').textContent =
+
+    'Đã xác nhận trang ' + currentPage;
+}
+
+
+// ========================================
+// 24. SKIP PAGE
+// ========================================
+
+function skipPage() {
+
+  if (busy) return;
+
+  const item = pages[currentPage - 1];
+
+  item.skipped = !item.skipped;
+
+  item.confirmed = false;
+
+  saved = false;
+
+  updatePageInfo();
+
+  updatePageGrid();
+
+  $('reviewStatus').textContent =
+
+    item.skipped
+
+      ? 'Đã bỏ qua trang ' + currentPage
+
+      : 'Đã khôi phục trang ' + currentPage;
+}
+
+
+// ========================================
+// 25. SAVE LESSON
+// ========================================
+
+function saveLesson() {
+
+  if (!currentFile || busy || saved) return;
+
+  const included = pages.filter(
+
+    p => !p.skipped
+  );
+
+  if (!included.length) {
+
+    $('reviewStatus').textContent =
+
+      'Không còn trang nào để lưu.';
+
+    return;
+  }
+
+  const unconfirmed = included.filter(
+
+    p => !p.confirmed
+  );
+
+  if (unconfirmed.length) {
+
+    if (!window.confirm(
+
+      'Còn ' + unconfirmed.length +
+
+      ' trang chưa xác nhận. Vẫn lưu?'
+
+    )) return;
+  }
+
+  if (!included.some(p => p.text.trim())) {
+
+    $('reviewStatus').textContent =
+
+      'Chưa có văn bản để lưu.';
+
+    return;
+  }
+
+  if (!window.confirm(
+
+    'Lưu sẽ tạo một bài học mới trong Google Sheets. ' +
+
+    'Bạn có muốn tiếp tục?'
+
+  )) return;
+
+  const text = included.map(page =>
+
+    '--- Trang ' + page.number + ' ---\n' +
+
+    page.text
+
+  ).join('\n\n');
+
+  setBusy(true);
+
+  $('reviewStatus').textContent =
+
+    'Đang lưu PDF và nội dung...';
+
+  const reader = new FileReader();
+
+  reader.onload = function(event) {
+
+    const data = {
+
+      fileName: currentFile.name,
+
+      base64:
+
+        event.target.result.split(',')[1],
+
+      lessonName:
+
+        $('lessonName').value ||
+
+        currentFile.name,
+
+      hskLevel: $('hskLevel').value,
+
+      topic: $('topic').value,
+
+      text: text,
+
+      totalPages: totalPages
+
+    };
+
+    v10Runner()
+
+      .withSuccessHandler(result => {
+
+        saved = true;
+
+        $('reviewStatus').textContent =
+
+          result.message;
+
+        $('status').textContent =
+
+          result.message;
+
+        setBusy(false);
+      })
+
+      .withFailureHandler(error => {
+
+        $('reviewStatus').textContent =
+
+          'Lỗi lưu bài học: ' + error.message;
+
+        setBusy(false);
+      })
+
+      .uploadLesson(data);
+  };
+
+  reader.onerror = function() {
+
+    $('reviewStatus').textContent =
+
+      'Không đọc được file PDF.';
+
+    setBusy(false);
+  };
+
+  reader.readAsDataURL(currentFile);
+}
+
+</script>
+
+<script>
+let aiVerified=null,aiBusy=false;
+const aiEl=id=>document.getElementById(id);
+function aiReset(){aiVerified=null;aiEl('aiSave').disabled=true;aiEl('aiDetails').textContent='';}
+function aiLock(b){aiBusy=b;['aiRaw','aiFile','aiTarget','aiCheck'].forEach(id=>aiEl(id).disabled=b);aiEl('aiSave').disabled=b||!aiVerified;}
+function aiError(e){aiEl('aiStatus').textContent='Lỗi: '+e.message;aiReset();aiLock(false);}
+function aiLoad(){if(aiBusy)return;v10Runner().withSuccessHandler(rows=>{const s=aiEl('aiTarget'),old=s.value;s.replaceChildren(new Option('Tạo bài mới',''));rows.forEach(r=>s.add(new Option(r.name+' — '+r.id.slice(0,8),r.id)));s.value=old;}).withFailureHandler(aiError).aiLessonList();}
+aiEl('aiRaw').addEventListener('input',aiReset);
+aiEl('aiTarget').addEventListener('change',aiReset);
+aiEl('aiFile').addEventListener('change',async e=>{aiReset();if(e.target.files[0])aiEl('aiRaw').value=await e.target.files[0].text();});
+function aiCheckData(){if(aiBusy)return;aiReset();const raw=aiEl('aiRaw').value;aiLock(true);aiEl('aiStatus').textContent='Đang kiểm tra...';v10Runner().withSuccessHandler(r=>{aiVerified=raw;aiEl('aiStatus').textContent=JSON.stringify(r,null,2);aiEl('aiDetails').textContent=JSON.stringify(JSON.parse(raw),null,2);aiLock(false);}).withFailureHandler(aiError).aiPreview(raw);}
+function aiSaveData(){if(aiBusy||!aiVerified)return;if(!confirm('Import dữ liệu đã kiểm tra? Các mục trùng sẽ được bỏ qua.'))return;aiLock(true);v10Runner().withSuccessHandler(r=>{aiEl('aiStatus').textContent=r.message;aiReset();aiLock(false);aiLoad();}).withFailureHandler(aiError).aiImport(aiVerified,aiEl('aiTarget').value);}
+aiLoad();
+</script>
+
+<script>
+const v6=id=>document.getElementById(id);let v6All=[],v6Queue=[],v6Index=0,v6Busy=false,v6Request=0;
+function v6Error(e){v6Busy=false;v6('v6Status').textContent='Lỗi: '+e.message;v6Buttons();}
+function v6Buttons(){v6('v6Panel').querySelectorAll('button,select,input').forEach(x=>x.disabled=v6Busy);}
+function v6LoadLessons(){if(v6Busy)return;v6Busy=true;v6Buttons();v10Runner().withFailureHandler(v6Error).withSuccessHandler(rows=>{const s=v6('v6Lesson'),old=s.value;s.replaceChildren();s.add(new Option("Tất cả bài học","all"));rows.forEach(r=>s.add(new Option(r.name,r.id)));if(rows.some(r=>r.id===old))s.value=old;v6Busy=false;v6Buttons();v6LoadWords();}).aiLessonList();}
+function v6LoadWords(){if(v6Busy)return;const id=v6('v6Lesson').value;if(!id){v6All=[];v6Reset();return;}v6Busy=true;v6Buttons();v6('v6Status').textContent='Đang tải từ vựng...';v10Runner().withFailureHandler(v6Error).withSuccessHandler(rows=>{v6All=rows;v6Busy=false;v6Buttons();v6('v6Status').textContent='';v6Reset();}).v6Words(id);}
+v6('v6Lesson').onchange=v6LoadWords;
+function v6Norm(s){return String(s||'').normalize('NFC').toLowerCase().trim().replace(/\s+/g,' ');}
+function v61Group(w){if(w.status==='Known')return !w.last||Date.now()-w.last>=604800000?'review':'known';if(w.status==='New')return 'new';if(w.status==='Hard'||(w.status==='Learning'&&w.last&&w.due-w.last>3600000))return 'hard';return 'unknown';}
+function v6Reset(){const f=v6('v6Filter').value,q=v6Norm(v6('v6Search').value),rank={unknown:0,review:1,hard:2,new:3};v6Queue=v6All.filter(w=>{const g=v61Group(w);return (f==='all'||f===g||(f==='smart'&&(g==='review'||g==='new'||((g==='unknown'||g==='hard')&&w.due<=Date.now()))))&&v6Norm([w.chinese,w.pinyin,w.meaning].join(' ')).includes(q);});if(f==='smart')v6Queue.sort((a,b)=>rank[v61Group(a)]-rank[v61Group(b)]||a.due-b.due);const limit=v6('v61Limit').value;if(limit!=='all'&&v6('v6Mode').value!=='list')v6Queue=v6Queue.slice(0,Number(limit));v6Index=0;v6Render();}
+function v6Render(){const mode=v6('v6Mode').value,w=v6Queue[v6Index];v6('v6Stats').textContent=`${v6All.length} từ | ${['new','unknown','hard','known','review'].map((g,i)=>['Mới','Chưa thuộc','Hơi nhớ','Đã thuộc','Cần ôn'][i]+': '+v6All.filter(x=>v61Group(x)===g).length).join(' | ')} | ${v6Queue.length} kết quả`;v6('v6Study').hidden=mode==='list'||!w;v6('v6List').hidden=mode!=='list';v6('v6List').replaceChildren();if(mode==='list'){const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse';for(const a of [['汉字','Pinyin','Nghĩa','Trạng thái','Ôn lại'],...v6Queue.map(x=>[x.chinese,x.pinyin,x.meaning,x.status,x.due?new Date(x.due).toLocaleString('vi-VN'):'Mới'])]){const tr=t.insertRow();a.forEach(s=>{const c=tr.insertCell();c.textContent=s;c.style.cssText='padding:10px;border-bottom:1px solid #ddd';});}v6('v6List').append(t);return;}if(!w){v6('v6Status').textContent='Không có từ phù hợp.';return;}v6('v6Prompt').textContent=`${v6Index+1}/${v6Queue.length}\n${mode==='han'?w.meaning:w.chinese}`;v6('v6Detail').hidden=true;v6('v6Ratings').hidden=true;v6('v6Quiz').hidden=mode==='flash';v6('v6Answer').value='';v6('v6Feedback').textContent='';}
+function v6Reveal(){const w=v6Queue[v6Index];if(!w)return;v6('v6Detail').textContent=[w.chinese,w.pinyin,w.pos,w.meaning,w.example].filter(Boolean).join('\n');v6('v6Detail').hidden=false;v6('v6Ratings').hidden=false;}
+function v6Check(){const w=v6Queue[v6Index];if(!w)return;const m=v6('v6Mode').value,a=v6Norm(v6('v6Answer').value);if(!a)return;const expected=m==='han'?w.chinese:m==='pinyin'?w.pinyin:w.meaning;const norm=s=>m==='pinyin'?v6Norm(s).replace(/\s/g,''):v6Norm(s);const ok=(m==='meaning'?expected.split(/[,;/]/):[expected]).some(x=>norm(x)===norm(a));v6('v6Feedback').textContent=ok?'Đúng!':'Chưa khớp đáp án lưu sẵn. Hãy tự đối chiếu; nghĩa tương đương vẫn có thể đúng.';v6Reveal();}
+function v6Speak(){const w=v6Queue[v6Index];if(!w||!window.speechSynthesis){v6('v6Status').textContent='Trình duyệt không hỗ trợ phát âm.';return;}const u=new SpeechSynthesisUtterance(w.chinese);u.lang='zh-CN';const voice=speechSynthesis.getVoices().find(x=>/^zh[-_]CN/i.test(x.lang));if(voice)u.voice=voice;u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u);}
+function v6Move(n){if(v6Busy||!v6Queue.length)return;v6Index=(v6Index+n+v6Queue.length)%v6Queue.length;v6Render();}
+function v6Shuffle(){for(let i=v6Queue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[v6Queue[i],v6Queue[j]]=[v6Queue[j],v6Queue[i]];}v6Index=0;v6Render();}
+function v6RateUI(r){const w=v6Queue[v6Index];if(v6Busy||!w)return;v6Busy=true;v6Buttons();v10Runner().withFailureHandler(v6Error).withSuccessHandler(result=>{Object.assign(w,result);v6Busy=false;v6Buttons();v6('v6Status').textContent='Đã lưu. Ôn lại: '+new Date(result.due).toLocaleString('vi-VN');const f=v6('v6Filter').value;if(f==='smart'||(f!=='all'&&v61Group(w)!==f)){v6Queue.splice(v6Index,1);v6Index=Math.min(v6Index,Math.max(0,v6Queue.length-1));v6Render();}else v6Move(1);}).v6Rate(w.id,r);}
+v6LoadLessons();
+
+let v61Timer={elapsed:0,start:0,target:1800,id:'',lesson:''},v61Saving=false;
+const v61El=id=>document.getElementById(id);const v61Msg=s=>v61El('v61Message').textContent=s;
+function v61Show(s){v61El('v61Stats').textContent=`🔥 ${s.current} ngày liên tục | Kỷ lục ${s.best} ngày | Hôm nay ${Math.floor(s.seconds/60)} phút / 10 phút | Tổng ${(s.total/3600).toFixed(1)} giờ`;v61El('v61Week').textContent=s.week.map(x=>x.day.slice(5)+': '+Math.floor(x.seconds/60)+'p').join(' · ');const d=new Date(s.today+'T12:00:00Z').getUTCDay();v61El('v61Plan').textContent=['CN: Tổng ôn 30 phút','T2: Ôn bài cũ 30 phút','T3: Học trước 45 phút','T4: Ôn 15 phút + lớp 20:30–22:00','T5: Ôn và học trước 45 phút','T6: Ôn 15 phút + lớp 20:30–22:00','T7: Củng cố 30 phút'][d];}
+function v61Load(){v10Runner().withSuccessHandler(v61Show).withFailureHandler(e=>v61Msg(e.message)).v61Stats();}
+function v61Seconds(){return Math.floor(v61Timer.elapsed+(v61Timer.start?(Date.now()-v61Timer.start)/1000:0));}
+function v61Tick(){let n=v61Seconds();if(v61Timer.target&&n>=v61Timer.target&&v61Timer.start){v61Timer.elapsed=v61Timer.target;v61Timer.start=0;n=v61Timer.target;v61Msg('Hết giờ! Nhấn Kết thúc & lưu.');}const left=v61Timer.target?Math.max(0,v61Timer.target-n):n;v61El('v61Clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');}
+function v61Start(){if(v61Saving||v61Timer.start)return;if(!v61Timer.id){v61Timer.id=crypto.randomUUID();v61Timer.target=Number(v61El('v61Mode').value)*60;v61Timer.lesson=v6('v6Lesson').value;v61El('v61Mode').disabled=true;}if(v61Timer.target&&v61Seconds()>=v61Timer.target)return;v61Timer.start=Date.now();v61Tick();}
+function v61Pause(){if(v61Timer.start){v61Timer.elapsed=v61Seconds();v61Timer.start=0;}v61Tick();}
+function v61ResetTimer(force=false){if(v61Saving)return;if(!force&&v61Seconds()&&!confirm('Bỏ thời gian chưa lưu?'))return;v61Timer={elapsed:0,start:0,target:Number(v61El('v61Mode').value)*60,id:'',lesson:''};v61El('v61Mode').disabled=false;v61Tick();}
+function v61Save(id,n,kind,lesson,done){if(v61Saving)return;v61Saving=true;v10Runner().withFailureHandler(e=>{v61Saving=false;v61Msg('Chưa lưu: '+e.message);}).withSuccessHandler(s=>{v61Saving=false;v61Show(s);done();v61Msg('Đã lưu phiên học.');}).v61Log(id,n,kind,lesson);}
+function v61Finish(){v61Pause();const n=v61Seconds();if(!n||!v61Timer.id)return;v61Save(v61Timer.id,n,'self',v61Timer.lesson,()=>v61ResetTimer(true));}
+function v61Class(){if(v61Saving||!confirm('Xác nhận đã học đủ 90 phút với giáo viên hôm nay?'))return;const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/[^0-9]/g,'');v61Save('class-'+date,5400,'class',v6('v6Lesson').value,()=>{});}
+function v61Sync(btn){if(!confirm('Tạo lịch định kỳ trên Google Calendar riêng?'))return;btn.disabled=true;v10Runner().withSuccessHandler(s=>{btn.disabled=false;v61Msg(s);}).withFailureHandler(e=>{btn.disabled=false;v61Msg(e.message);}).v61Calendar();}
+v61El('v61Mode').onchange=()=>v61ResetTimer(true);setInterval(v61Tick,500);v61Load();window.addEventListener('beforeunload',e=>{if(v61Timer.id&&v61Seconds()){e.preventDefault();e.returnValue='';}});
+
+</script>
+
+<script>
+const v7=id=>document.getElementById(id);let v7DataCache={reading:[],grammar:[],plan:[]},v7Seq=0;
+function v7Error(e){v7('v7Status').textContent='Lỗi: '+e.message;}
+function v7Init(){v10Runner().withFailureHandler(v7Error).withSuccessHandler(rows=>{const s=v7('v7Lesson'),old=s.value;s.replaceChildren();rows.forEach(r=>s.add(new Option(r.name,r.id)));if(rows.some(r=>r.id===old))s.value=old;v7Load();}).aiLessonList();}
+function v7Load(){const id=v7('v7Lesson').value,seq=++v7Seq;if(!id)return;v7('v7Status').textContent='Đang tải...';v10Runner().withFailureHandler(v7Error).withSuccessHandler(d=>{if(seq!==v7Seq)return;v7DataCache=d;const p=d.plan.find(x=>x.id===id);v7('v7Date').value=p?.date||'';v7('v7State').value=p?.status||'new';v7('v7Status').textContent='';v7Render();}).v7Data(id);}
+function v7Text(parent,tag,text){const e=document.createElement(tag);e.textContent=text;e.style.whiteSpace='pre-wrap';parent.append(e);return e;}
+function v7Button(parent,label,fn){const b=v7Text(parent,'button',label);b.onclick=()=>fn(b);return b;}
+function v7Speak(text){if(!window.speechSynthesis){v7('v7Status').textContent='Không hỗ trợ phát âm';return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=Number(v7('v7Speed').value);speechSynthesis.speak(u);}
+function v7Today(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function v7Render(){const r=v7('v7Reading'),g=v7('v7Grammar');r.replaceChildren();g.replaceChildren();if(!v7DataCache.reading.length)v7Text(r,'p','Chưa có bài đọc. Hãy bổ sung qua AI Import.');for(const x of v7DataCache.reading){const box=v7Text(r,'section','');box.className='info';v7Text(box,'h4','Trang '+(x.page||'—'));v7Text(box,'p',x.text).style.fontSize='22px';if(v7('v7Py').checked)v7Text(box,'p',x.pinyin);if(v7('v7Vi').checked)v7Text(box,'p',x.translation);v7Button(box,'Nghe toàn bài',()=>v7Speak(x.text));for(const line of x.text.split(/(?<=[。！？])|\n/).filter(t=>t.trim()))v7Button(box,'🔊 '+line,()=>v7Speak(line));}for(const x of v7DataCache.grammar){if(v7('v7Due').checked&&x.due&&x.due>v7Today())continue;const box=v7Text(g,'section','');box.className='info';v7Text(box,'h4',x.point);v7Text(box,'p',x.structure);v7Text(box,'p',x.explanation);v7Text(box,'p',x.example);v7Text(box,'p','Ôn lại: '+(x.due||'Chưa học'));const input=document.createElement('textarea');input.placeholder='Tự đặt câu rồi đối chiếu ví dụ';box.append(input);for(const [label,known] of [['Chưa vững',false],['Đã nắm',true]])v7Button(box,label,b=>{box.querySelectorAll('button').forEach(y=>y.disabled=true);v10Runner().withFailureHandler(e=>{v7Error(e);box.querySelectorAll('button').forEach(y=>y.disabled=false);}).withSuccessHandler(d=>{Object.assign(x,d);v7Render();}).v7GrammarRate(x.id,known);});}if(!g.children.length)v7Text(g,'p','Không có ngữ pháp phù hợp.');v7RenderPlan();}
+function v7RenderPlan(){const p=v7('v7Plan');p.replaceChildren();const today=v7Today(),tomorrow=new Date(today+'T12:00:00Z');tomorrow.setUTCDate(tomorrow.getUTCDate()+1);const next=tomorrow.toISOString().slice(0,10);const tasks=[];for(const x of v7DataCache.plan){if(!x.date)continue;const diff=Math.round((Date.parse(today)-Date.parse(x.date))/86400000);if(x.date===next&&x.status!=='done')tasks.push('Học trước: '+x.name);if(x.date===today&&x.status!=='done')tasks.push('Học hôm nay: '+x.name);if(x.status==='done'&&[1,3,7,14,30].includes(diff))tasks.push('Ôn bài: '+x.name+' (ngày +'+diff+')');v7Text(p,'p',x.date+' · '+x.name+' · '+({new:'Chưa học',learning:'Đang học',done:'Đã học'}[x.status]||x.status));}let t=v7('v7TodayTasks');if(!t){t=document.createElement('div');t.id='v7TodayTasks';v7('v61Plan').after(t);}t.textContent=tasks.length?tasks.join(' | '):'Chưa có nhiệm vụ bài học đến hạn.';}
+function v7SavePlan(b){const id=v7('v7Lesson').value,date=v7('v7Date').value,state=v7('v7State').value;if(!id||!date){v7('v7Status').textContent='Chọn bài và ngày học.';return;}b.disabled=true;v10Runner().withFailureHandler(e=>{b.disabled=false;v7Error(e);}).withSuccessHandler(rows=>{b.disabled=false;v7DataCache.plan=rows;v7RenderPlan();v7('v7Status').textContent='Đã lưu kế hoạch.';}).v7PlanSave(id,date,state);}
+v7Init();
+</script>
+<script>
+const v71VoiceBox=document.createElement('section');v71VoiceBox.className='info';v7('v7Speed').before(v71VoiceBox);
+v71VoiceBox.innerHTML='<h3>发音设置 · Giọng đọc tiếng Trung</h3><select id="v71Voice"></select><button id="v71Preview">Nghe thử</button><p id="v71VoiceMsg"></p>';
+const v71Select=v7('v71Voice');let v71Voices=[],v71Done={};
+function v71Get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
+function v71Set(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function v71RefreshVoices(){if(!window.speechSynthesis)return;v71Voices=speechSynthesis.getVoices().filter(x=>/^(zh[-_](CN|Hans|SG)|cmn)([-_]|$)/i.test(x.lang));v71Select.replaceChildren();for(const x of v71Voices)v71Select.add(new Option(x.name+' · '+x.lang,x.voiceURI));const saved=v71Get('v71Voice');if(v71Voices.some(x=>x.voiceURI===saved))v71Select.value=saved;else {const preferred=v71Voices.find(x=>/ting|xiaoxiao|female/i.test(x.name));if(preferred)v71Select.value=preferred.voiceURI;}v7('v71VoiceMsg').textContent=v71Voices.length?'Chọn giọng và nghe thử.':'Chưa có giọng Phổ thông. Hãy cài thêm giọng tiếng Trung trên thiết bị.';}
+function v71Speak(text){if(!window.speechSynthesis)return;const voice=v71Voices.find(x=>x.voiceURI===v71Select.value);if(!voice){v7('v71VoiceMsg').textContent='Không có giọng Mandarin phù hợp.';return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;u.rate=Number(v7('v7Speed').value);u.onerror=e=>{v7('v71VoiceMsg').textContent='Lỗi phát âm: '+e.error;};speechSynthesis.speak(u);}
+v7Speak=v71Speak;v6Speak=function(){const w=v6Queue[v6Index];if(w)v71Speak(w.chinese);};
+v71Select.onchange=()=>v71Set('v71Voice',v71Select.value);v7('v71Preview').onclick=()=>v71Speak('你好！我正在学习普通话。今天我们一起复习生词。');v7('v7Speed').value=v71Get('v71Speed')||'0.9';v7('v7Speed').addEventListener('change',()=>v71Set('v71Speed',v7('v7Speed').value));if(window.speechSynthesis){speechSynthesis.addEventListener('voiceschanged',v71RefreshVoices);v71RefreshVoices();}
+function v71Shift(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+const suggest=document.createElement('button');suggest.textContent='Đề xuất buổi học T4/T6 tiếp theo';v7('v7Date').after(suggest);suggest.onclick=()=>{let d=v7Today();do{d=v71Shift(d,1);}while(![3,5].includes(new Date(d+'T12:00:00Z').getUTCDay()));v7('v7Date').value=d;};
+v7RenderPlan=function(){const p=v7('v7Plan');p.replaceChildren();const today=v7Today(),tasks=[];for(const x of v7DataCache.plan){const box=v7Text(p,'section','');box.className='info';v7Text(box,'strong',x.name);v7Text(box,'p',(x.date||'Chưa đặt lịch')+' · '+({new:'Chưa học',learning:'Đang học',done:'Đã học'}[x.status]||x.status));v7Button(box,'Chỉnh kế hoạch',()=>{v7('v7Lesson').value=x.id;v7Load();});if(!x.date)continue;if(x.status!=='done'){if(v71Shift(x.date,-1)<=today)tasks.push((x.date>today?'Học trước: ':'Học / xác nhận hoàn thành: ')+x.name);continue;}for(const n of [1,3,7,14,30]){const date=v71Shift(x.date,n),key=x.id+'|'+x.date+'|'+n;const line=v7Text(box,'div','Ngày +'+n+' · '+date+' · '+(v71Done[key]?'Đã ôn '+v71Done[key]:date<=today?'Cần ôn':'Sắp tới'));if(!v71Done[key]&&date<=today){tasks.push('Ôn '+x.name+' (+ '+n+' ngày)');v7Button(line,'Hoàn thành',b=>{b.disabled=true;v10Runner().withFailureHandler(e=>{b.disabled=false;v7Error(e);}).withSuccessHandler(r=>{v71Done=r;v7RenderPlan();}).v71Complete(x.id,x.date,n);});}}}let t=v7('v7TodayTasks');if(!t){t=document.createElement('div');t.id='v7TodayTasks';v7('v61Plan').after(t);}t.replaceChildren();v7Text(t,'h3','Nhiệm vụ bài học');for(const task of tasks)v7Text(t,'p',task);if(!tasks.length)v7Text(t,'p','Chưa có nhiệm vụ đến hạn.');};
+v10Runner().withSuccessHandler(r=>{v71Done=r;v7RenderPlan();}).withFailureHandler(v7Error).v71Reviews();
+const calButton=document.createElement('button');calButton.textContent='Mở Google Calendar';v7('v61Message').after(calButton);calButton.onclick=()=>window.open('https://calendar.google.com/','_blank','noopener');
+</script>
+<section class="info" id="v8Panel"><h2>综合测试 · Quiz & 错题本</h2><button id="v8Reload">Tải danh sách bài</button><label>Bài học</label><select id="v8Lesson"><option value="all">Tất cả bài đã nhập</option></select><label>Nguồn</label><select id="v8Source"><option value="all">Tổng hợp nguồn hiện có</option><option value="slide">Từ vựng tài liệu</option><option value="extended">Ngân hàng bài tập</option></select><label>Dạng câu</label><select id="v8Type"><option value="all">Tổng hợp</option><option value="vocab">Từ vựng</option><option value="pinyin">Pinyin</option><option value="listening">Nghe</option><option value="writing">Nhập chữ Hán</option><option value="bank">Bài tập nhập từ ChatGPT</option></select><label>Phạm vi ôn</label><select id="v8Scope"><option value="all">Tất cả</option><option value="wrong">Câu từng sai</option><option value="due">Câu sai đến hạn</option></select><label>Số câu</label><select id="v8Count"><option>10</option><option selected>20</option><option>30</option><option>50</option></select><label>Thời gian (phút)</label><select id="v8Time"><option value="0">Không giới hạn</option><option>5</option><option selected>15</option><option>30</option></select><label>Chế độ</label><select id="v8Mode"><option value="practice">Luyện tập</option><option value="exam">Thi thử</option></select><button id="v8Start">Bắt đầu</button><p id="v8Msg"></p><div id="v8Question"></div><div id="v8Wrong"></div></section>
+<script>
+(()=>{const $=id=>document.getElementById(id),msg=t=>$('v8Msg').textContent=t,root=$('v8Question');let qs=[],results=[],index=0,start=0,deadline=0,active=false,id='',lesson='',mode='',saving=false;const add=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};const btn=(t,f,parent=root)=>{const b=add('button',t,parent);b.onclick=f;return b;};const norm=s=>String(s).normalize('NFC').toLowerCase().replace(/\s+/g,'').trim();function load(){v10Runner().withFailureHandler(e=>msg(e.message)).withSuccessHandler(rows=>{const s=$('v8Lesson');s.replaceChildren(new Option('Tất cả bài đã nhập','all'));rows.forEach(r=>s.add(new Option(r.name,r.id)));}).aiLessonList();} $('v8Reload').onclick=load;load();
+function render(){root.replaceChildren();const q=qs[index];if(!q){finish();return;}add('h3','Câu '+(index+1)+'/'+qs.length);add('p',q.prompt);if(q.audio)btn('Nghe',()=>v71Speak(q.audio));let input;if(!q.options.length){input=add('input','');input.placeholder='Nhập đáp án';}let chosen='';for(const o of q.options){const l=add('label','');const r=document.createElement('input');r.type='radio';r.name='v8Option';r.onchange=()=>chosen=o;l.append(r,document.createTextNode(o));}const submit=btn('Xác nhận',()=>{const user=input?input.value:chosen;if(!user.trim())return;submit.disabled=true;root.querySelectorAll('input').forEach(e=>e.disabled=true);const correct=norm(user)===norm(q.answer);results.push({...q,user,correct});if(mode==='practice'){add('p',correct?'Chính xác!':'Đáp án: '+q.answer);add('p',q.explanation);btn('Tiếp theo',()=>{index++;render();});}else{index++;render();}});btn('Nộp bài',finish);}
+function finish(){if(!active)return;active=false;root.replaceChildren();const answered=new Set(results.map(r=>r.id));for(const q of qs)if(!answered.has(q.id))results.push({...q,user:'',correct:false});const score=results.filter(r=>r.correct).length;add('h3',score+'/'+qs.length+' đúng');for(const r of results.filter(r=>!r.correct))add('p',r.prompt+' | Bạn: '+(r.user||'Bỏ trống')+' | Đúng: '+r.answer+' | '+r.explanation);const seconds=Math.max(1,Math.round((Date.now()-start)/1000));const save=btn('Lưu kết quả',()=>{if(saving)return;saving=true;save.disabled=true;v10Runner().withFailureHandler(e=>{saving=false;save.disabled=false;msg(e.message);}).withSuccessHandler(t=>{saving=false;msg(t);$('v8Start').disabled=false;}).v8Save(id,lesson,seconds,results);});save.click();}
+$('v8Start').onclick=()=>{if(active||saving)return;$('v8Start').disabled=true;lesson=$('v8Lesson').value;mode=$('v8Mode').value;v10Runner().withFailureHandler(e=>{$('v8Start').disabled=false;msg(e.message);}).withSuccessHandler(d=>{const source=$('v8Source').value,type=$('v8Type').value,scope=$('v8Scope').value;const wrong=new Set(d.wrong.filter(w=>scope!=='due'||w.due<=v7Today()).map(w=>w.id));qs=d.questions.filter(q=>(source==='all'||q.source===source)&&(type==='all'||q.type===type)&&(scope==='all'||wrong.has(q.id))).map(q=>[Math.random(),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,Number($('v8Count').value));if(!qs.length){msg('Không có câu phù hợp.');$('v8Start').disabled=false;return;}results=[];index=0;start=Date.now();deadline=Number($('v8Time').value)*60000;id=crypto.randomUUID();active=true;msg('Bắt đầu '+qs.length+' câu');render();}).v8Bank(lesson);};setInterval(()=>{if(active&&deadline){const n=Math.ceil((start+deadline-Date.now())/1000);if(n<=0)finish();else msg('Còn '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0'));}},500);
+})();
+</script>
+
+<section id="v9Panel" class="card"><h2>口语练习 · Luyện nói</h2><label>Chế độ</label><select id="v9Mode"><option value="shadow">Shadowing</option><option value="dialogue">Hội thoại</option><option value="free">Nói tự do</option></select><label>Nguồn</label><select id="v9Source"><option value="all">Tổng hợp</option><option value="lesson">Bài học</option><option value="business">Công việc</option><option value="daily">Hằng ngày</option></select><select id="v9Choice"></select><div id="v9Prompt" class="info"></div><button id="v9Listen">Nghe mẫu</button><button id="v9Hint">Hiện Pinyin / nghĩa / mẫu</button><div id="v9Details" hidden></div><button id="v9Mic">Bắt đầu nói</button><button id="v9Stop">Dừng</button><p id="v9Status"></p><label>Nội dung nhận diện (có thể sửa để ghi chú)</label><textarea id="v9Transcript" rows="4"></textarea><p id="v9Score"></p><button id="v9Save">Lưu lượt luyện</button><button id="v9Next">Câu tiếp theo</button><section class="info" id="v91Panel"><h2>AI Speaking Coach</h2><p>Ghi am rieng, luyen thanh dieu tung am tiet va hoi thoai AI. Chi gui van ban gia lap toi Gemini.</p><label>Thanh dieu mau</label><select id="tone91"><option value="1">1 - mā 妈</option><option value="2">2 - má 麻</option><option value="3">3 - mǎ 马</option><option value="4">4 - mà 骂</option><option value="0">Hoi thoai / khong cham</option></select><button id="sample91">Nghe mau</button><button id="rec91">Ghi am</button><button id="stop91">Dung</button><audio id="audio91" controls></audio><p id="status91"></p><canvas id="pitch91" width="320" height="120" style="max-width:100%"></canvas><button id="save91">Luu recording</button><div id="hist91"></div><hr><h3>AI Conversation</h3><input id="topic91" value="Hoi gia may moc (gia lap)"><textarea id="chat91" placeholder="Nhap tieng Trung hoac copy noi dung nhan dien"></textarea><button id="send91">Gui AI</button><button id="reset91">Hoi thoai moi</button><div id="reply91" style="white-space:pre-wrap"></div><button id="listen91">Nghe AI</button></section><h3>口语记录 · Lịch sử</h3><div id="v9History"></div></section>
+<script>
+(()=>{const $=id=>document.getElementById(id),status=t=>$('v9Status').textContent=t;let recognition=null,busy=false,raw='',score=null,items=[],all=[
+{"source": "business", "topic": "Hỏi giá", "prompt": "请问这台机器多少钱？", "pinyin": "Qǐngwèn zhè tái jīqì duōshao qián?", "meaning": "Xin hỏi máy này giá bao nhiêu?", "sample": "请给我们一个报价。"},{"source": "business", "topic": "Giao hàng", "prompt": "请问什么时候可以发货？", "pinyin": "Qǐngwèn shénme shíhou kěyǐ fāhuò?", "meaning": "Khi nào có thể giao hàng?", "sample": "我们希望下周发货。"},{"source": "business", "topic": "Chất lượng", "prompt": "这个零件有什么问题？", "pinyin": "Zhège língjiàn yǒu shénme wèntí?", "meaning": "Linh kiện này có vấn đề gì?", "sample": "这个零件需要更换。"},{"source": "business", "topic": "Thông số", "prompt": "请提供机器的技术参数。", "pinyin": "Qǐng tígōng jīqì de jìshù cānshù.", "meaning": "Vui lòng cung cấp thông số kỹ thuật máy.", "sample": "好的，我会发给您。"},{"source": "business", "topic": "Thăm nhà máy", "prompt": "我们可以参观你们的工厂吗？", "pinyin": "Wǒmen kěyǐ cānguān nǐmen de gōngchǎng ma?", "meaning": "Chúng tôi có thể tham quan nhà máy không?", "sample": "可以，我们安排一下。"},{"source": "business", "topic": "After-sales", "prompt": "你们能尽快安排工程师吗？", "pinyin": "Nǐmen néng jǐnkuài ānpái gōngchéngshī ma?", "meaning": "Có thể sắp xếp kỹ sư sớm không?", "sample": "我们会尽快安排。"},{"source": "daily", "topic": "Giới thiệu", "prompt": "请介绍一下你自己。", "pinyin": "Qǐng jièshào yíxià nǐ zìjǐ.", "meaning": "Hãy giới thiệu bản thân.", "sample": "我在越南工作。"},{"source": "daily", "topic": "Học tiếng Trung", "prompt": "你为什么学习汉语？", "pinyin": "Nǐ wèishénme xuéxí Hànyǔ?", "meaning": "Vì sao bạn học tiếng Trung?", "sample": "因为我想用汉语工作。"} ];const current=()=>items[Number($('v9Choice').value)];function render(){const q=current();raw='';score=null;$('v9Transcript').value='';$('v9Score').textContent='';$('v9Details').hidden=true;$('v9Prompt').textContent=q?($('v9Mode').value==='free'?q.topic:q.prompt):'Chưa có nội dung';$('v9Details').textContent=q?[q.pinyin,q.meaning,q.sample].filter(Boolean).join(' · '):'';}function filter(){items=all.filter(q=>$('v9Source').value==='all'||q.source===$('v9Source').value);$('v9Choice').replaceChildren(...items.map((q,i)=>new Option(q.topic||q.prompt,i)));render();}function history(){v10Runner().withFailureHandler(e=>status(e.message)).withSuccessHandler(rows=>{$('v9History').replaceChildren(...rows.map(r=>{const p=document.createElement('p');p.textContent=[r.date,r.topic,r.transcript,r.score?('Khớp chữ: '+r.score+'%'):''].filter(Boolean).join(' · ');return p;}));}).v9History();}function match(a,b){const norm=s=>Array.from(s.replace(/[^\p{L}\p{N}]/gu,''));a=norm(a);b=norm(b);let d=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(n[j-1]+1,d[j]+1,d[j-1]+(a[i-1]===b[j-1]?0:1));d=n;}return Math.round(100*(1-d[b.length]/Math.max(a.length,b.length,1)));}function lock(on){busy=on;for(const id of ['v9Mode','v9Source','v9Choice','v9Next','v9Mic','v9Save','v9Listen'])$(id).disabled=on;}$('v9Source').onchange=filter;$('v9Mode').onchange=render;$('v9Choice').onchange=render;$('v9Next').onclick=()=>{if(items.length){$('v9Choice').selectedIndex=($('v9Choice').selectedIndex+1)%items.length;render();}};$('v9Listen').onclick=()=>{if(current())v71Speak(current().prompt);};$('v9Hint').onclick=()=>$('v9Details').hidden=!$('v9Details').hidden;$('v9Mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){status('Trình duyệt không hỗ trợ nhận diện. Thử Chrome; có thể nhập ghi chú thủ công.');return;}if(!current()||busy)return;const q=current(),mode=$('v9Mode').value;raw='';score=null;recognition=new R();recognition.lang='zh-CN';recognition.interimResults=false;recognition.continuous=false;recognition.onresult=e=>{raw=Array.from(e.results).map(x=>x[0].transcript).join('');$('v9Transcript').value=raw;score=mode==='shadow'?match(raw,q.prompt):null;$('v9Score').textContent=score===null?'Đã nhận diện nội dung. Tự đối chiếu câu mẫu.':'Độ khớp văn bản: '+score+'% (không phải điểm phát âm hay thanh điệu).';};recognition.onerror=e=>status('Lỗi microphone/nhận diện: '+e.error);recognition.onend=()=>{lock(false);recognition=null;};try{speechSynthesis.cancel();lock(true);recognition.start();status('Đang nghe…');}catch(e){lock(false);status(e.message);}};$('v9Stop').onclick=()=>{if(recognition)recognition.stop();};$('v9Save').onclick=()=>{const q=current(),t=$('v9Transcript').value.trim();if(!q||!t)return;lock(true);v10Runner().withFailureHandler(e=>{lock(false);status(e.message);}).withSuccessHandler(t=>{lock(false);status(t);history();}).v9Save({mode:$('v9Mode').value,topic:q.topic,prompt:q.prompt,transcript:t,score:t===raw?score:null});};filter();v10Runner().withFailureHandler(e=>status(e.message)).withSuccessHandler(r=>{all.push(...r);if(!busy)filter();}).v9Scenarios();history();})();
+</script>
+<script>
+(()=>{
+const by=id=>document.getElementById(id),container=document.querySelector('.container');
+const upload=by('v6Upload').nextElementSibling;
+const oldNav=container.querySelector('nav');oldNav.remove();container.querySelector('h1').remove();container.querySelector('.subtitle').remove();
+const shell=document.createElement('div');shell.className='ws-shell';const side=document.createElement('aside');side.className='ws-side';side.innerHTML='<div class="ws-brand">我的中文课堂</div><div class="ws-sub">Chinese Learning · V10 Beta</div>';const main=document.createElement('main');main.className='ws-main';main.innerHTML='<header class="ws-top"><button class="ws-mobile" type="button">☰ Menu</button><h1 id="wsTitle"></h1><button type="button" class="ws-mini" id="wsMini">Timer · 30:00</button></header>';shell.append(side,main);container.prepend(shell);
+const pages={};function page(key){const e=document.createElement('section');e.className='ws-page';e.hidden=true;main.append(e);pages[key]=e;return e;}function move(key,...nodes){const e=page(key);nodes.forEach(n=>e.append(n));return e;}
+const home=move('home',by('v61Panel'));const hp=by('v61Panel');const headings=Array.from(hp.querySelectorAll('h3'));const calendarHeading=headings.find(x=>x.textContent==='Google Calendar');const cal=document.createElement('div');cal.className='card';let n=calendarHeading;while(n){const next=n.nextSibling;cal.append(n);n=next;}move('calendar',cal);
+move('vocab',by('v6Panel'));const rg=move('reading',by('v7Panel'));const panel=by('v7Panel');const hs=Array.from(panel.querySelectorAll('h3'));const read=hs.find(x=>x.textContent.startsWith('课文'));const grammar=hs.find(x=>x.textContent.startsWith('语法'));const plan=hs.find(x=>x.textContent.startsWith('学习计划'));function wrap(start,end){const w=document.createElement('div');w.className='ws-part';start.before(w);let n=start;while(n&&n!==end){const next=n.nextSibling;w.append(n);n=next;}return w;}const parts={reading:wrap(read,grammar),grammar:wrap(grammar,plan),planner:wrap(plan,null)};
+const settings=document.createElement('div');settings.className='card';settings.append(v71VoiceBox);const speed=by('v7Speed');const speedLabel=Array.from(panel.querySelectorAll('label')).find(x=>x.textContent==='Tốc độ đọc');if(speedLabel)settings.append(speedLabel);settings.append(speed);move('settings',settings);
+move('speaking',by('v9Panel'));move('quiz',by('v8Panel'));move('import',by('aiPanel'));move('ocr',upload,by('preview'));
+const groups=[['TỔNG QUAN',[['home','Trang chủ · 今日学习'],['planner','Bài học · 学习计划'],['calendar','Lịch học']]],['HỌC TẬP',[['vocab','Từ vựng'],['flash','Flashcards'],['reading','Bài đọc'],['grammar','Ngữ pháp'],['quiz','Kiểm tra'],['wrong','Câu sai'],['speaking','Luyện nói · 口语']]],['QUẢN LÝ',[['import','AI Import'],['ocr','PDF OCR'],['settings','Cài đặt giọng đọc']]]];const buttons={};const names={};for(const [group,items] of groups){const h=document.createElement('div');h.className='ws-group';h.textContent=group;side.append(h);for(const [key,name] of items){names[key]=name;const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>show(key);side.append(b);buttons[key]=b;}}
+function show(key){if(!names[key])key='home';const target=['reading','grammar','planner'].includes(key)?'reading':key==='flash'?'vocab':key==='wrong'?'quiz':key;Object.entries(pages).forEach(([k,e])=>e.hidden=k!==target);Object.entries(parts).forEach(([k,e])=>e.hidden=k!==key);if(key==='flash'||key==='vocab'){by('v6Mode').value=key==='flash'?'flash':'list';v6Reset();}if(key==='wrong')by('v8Scope').value='wrong';if(key==='quiz')by('v8Scope').value='all';Object.entries(buttons).forEach(([k,b])=>{if(k===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});by('wsTitle').textContent=names[key];side.classList.remove('ws-open');window.scrollTo(0,0);}
+main.querySelector('.ws-mobile').onclick=()=>side.classList.toggle('ws-open');by('wsMini').onclick=()=>show('home');setInterval(()=>{by('wsMini').textContent='Timer · '+by('v61Clock').textContent;},500);show('home');
+})();
+</script>
+<script>
+(()=>{const $=id=>document.getElementById(id),msg=t=>$('status91').textContent=t;let rec,stream,ctx,frames=[],blob,url,start,seconds,tone='',turns=[],last='',timer,selected=0;const run=(name,args,ok,fail)=>v10Runner().withSuccessHandler(ok).withFailureHandler(fail|| (e=>msg(e.message)))[name](...args);function history(){run('v91Recordings',[],rows=>{$('hist91').replaceChildren(...rows.map(r=>{const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent=r.date+' · '+r.topic+' · '+r.tone;const p=document.createElement('p');p.append(a);return p;}));});}function pitch(a,sr){let rms=Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length);if(rms<.012)return 0;let best=0,lag=0;for(let k=Math.floor(sr/500);k<=Math.floor(sr/75);k++){let xy=0,xx=0,yy=0;for(let i=0;i<a.length-k;i++){xy+=a[i]*a[i+k];xx+=a[i]*a[i];yy+=a[i+k]*a[i+k];}const v=xy/Math.sqrt(xx*yy||1);if(v>best+.015){best=v;lag=k;}}return best>.85?sr/lag:0;}function assess(){const f=frames.filter(x=>x>0);const g=$('pitch91').getContext('2d');g.clearRect(0,0,320,120);if(!selected||f.length<8){tone='';msg('Da ghi am. Khong du du lieu cao do de cham.');return;}const v=f.map(x=>12*Math.log2(x/f[0])),lo=Math.min(...v),hi=Math.max(...v);g.strokeStyle='#315c46';g.beginPath();v.forEach((x,i)=>{const X=10+300*i/(v.length-1),Y=110-100*(x-lo)/Math.max(hi-lo,1);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.stroke();const avg=a=>a.reduce((s,x)=>s+x,0)/a.length,n=Math.max(1,Math.floor(v.length/4)),a=avg(v.slice(0,n)),b=avg(v.slice(-n)),m=avg(v.slice(n,-n));const ok=selected===1?hi-lo<3:selected===2?b-a>2:selected===4?a-b>2:m<a-1&&b>m+1;tone=ok?'Gan dang thanh '+selected:'Can on lai thanh '+selected;msg(tone+' (uoc luong cao do, khong phai diem phat am).');} $('sample91').onclick=()=>v71Speak(['','妈','麻','马','骂'][$('tone91').value]||'你好');$('rec91').onclick=async()=>{if(rec&&rec.state==='recording')return;try{speechSynthesis.cancel();stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new AudioContext();await ctx.resume();const an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(stream).connect(an);const buf=new Float32Array(an.fftSize),chunks=[];frames=[];blob=null;tone='';selected=Number($('tone91').value);rec=new MediaRecorder(stream);rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{clearInterval(timer);seconds=Math.round((Date.now()-start)/1000);stream.getTracks().forEach(t=>t.stop());ctx.close();blob=new Blob(chunks,{type:rec.mimeType});if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);$('audio91').src=url;assess();$('rec91').disabled=false;$('save91').disabled=false;};start=Date.now();rec.start();$('rec91').disabled=true;$('save91').disabled=true;timer=setInterval(()=>{an.getFloatTimeDomainData(buf);frames.push(pitch(buf,ctx.sampleRate));if(Date.now()-start>60000)rec.stop();},50);msg('Dang ghi am (toi da 60 giay)');}catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();msg(e.message);}};$('stop91').onclick=()=>{if(rec?.state==='recording')rec.stop();};$('save91').onclick=()=>{if(!blob)return;const b=$('save91');b.disabled=true;const r=new FileReader();r.onload=()=>run('v91Audio',[{data:r.result.split(',')[1],mime:blob.type,seconds,tone,mode:'recording',topic:$('topic91').value,prompt:selected?['','妈','麻','马','骂'][selected]:'',transcript:$('v9Transcript').value}],u=>{msg('Da luu Google Drive');history();},e=>{b.disabled=false;msg(e.message);});r.readAsDataURL(blob);};$('send91').onclick=()=>{const t=$('chat91').value.trim();if(!t)return;const b=$('send91');b.disabled=true;const next=[...turns,{role:'user',text:t}].slice(-23);run('v91Chat',[next,$('topic91').value],r=>{turns=[...next,{role:'model',text:r}];last=r.split('\n')[0];$('reply91').textContent=turns.map(x=>(x.role==='user'?'Ban: ':'AI: ')+x.text).join('\n\n');$('chat91').value='';b.disabled=false;},e=>{b.disabled=false;msg(e.message);});};$('reset91').onclick=()=>{if($('send91').disabled)return;turns=[];last='';$('reply91').textContent='';};$('listen91').onclick=()=>{if(last)v71Speak(last);};history();})();
+</script></body>
+</html>
